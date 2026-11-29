@@ -61,6 +61,40 @@ const BUILDINGS_CATALOG = {
     penthouse: { id: 'penthouse', name: 'Skyline Tower', price: 50000, rentPerResident: 320, maxResidents: 12, tier: 3 },
     citadel: { id: 'citadel', name: 'Kyuro Citadel', price: 110000, rentPerResident: 680, maxResidents: 20, tier: 4 }
 };
+const PERSISTENT_DATA_DIR = process.env.KYURO_DATA_DIR
+    || (fs.existsSync('/var/data') ? path.join('/var/data', 'kyuro-casino') : path.join(__dirname, 'data'));
+const PERSISTENT_DATA_FILE = path.join(PERSISTENT_DATA_DIR, 'kyuro-casino-data.json');
+
+function saveDataPersistent() {
+    try {
+        if (!fs.existsSync(PERSISTENT_DATA_DIR)) fs.mkdirSync(PERSISTENT_DATA_DIR, { recursive: true });
+        const tmpFile = `${PERSISTENT_DATA_FILE}.tmp`;
+        fs.writeFileSync(tmpFile, JSON.stringify(db, null, 2), 'utf8');
+        fs.renameSync(tmpFile, PERSISTENT_DATA_FILE);
+    } catch (e) {
+        console.error('Erreur sauvegarde persistante:', e.message);
+    }
+}
+
+function loadDataPersistent() {
+    try {
+        if (!fs.existsSync(PERSISTENT_DATA_FILE)) return;
+        const parsed = JSON.parse(fs.readFileSync(PERSISTENT_DATA_FILE, 'utf8'));
+        if (parsed && typeof parsed === 'object') {
+            db.users = parsed.users || {};
+            db.cryptos = parsed.cryptos && Object.keys(parsed.cryptos).length > 0 ? parsed.cryptos : JSON.parse(JSON.stringify(DEFAULT_CRYPTOS));
+            db.casinoCategories = parsed.casinoCategories && typeof parsed.casinoCategories === 'object' ? parsed.casinoCategories : {};
+            db.casinoVoiceChannels = parsed.casinoVoiceChannels && typeof parsed.casinoVoiceChannels === 'object' ? parsed.casinoVoiceChannels : {};
+            db.casinoRoles = parsed.casinoRoles && typeof parsed.casinoRoles === 'object' ? parsed.casinoRoles : {};
+            db.owners = Array.isArray(parsed.owners) ? parsed.owners : [];
+        }
+    } catch (e) {
+        console.error('Erreur chargement persistant:', e.message);
+    }
+}
+
+process.on('SIGTERM', () => { saveDataPersistent(); process.exit(0); });
+process.on('SIGINT', () => { saveDataPersistent(); process.exit(0); });
 
 const DEFAULT_CRYPTOS = {
     BTC: { name: 'Bitcoin', price: 68500, history: [66100, 66850, 66300, 67400, 67950, 68500] },
