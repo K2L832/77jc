@@ -1,4 +1,5 @@
-// Build Revision: Kyuro-Casino-v11.0-SoftGold-WinRedLossGreen (Prefix: *)
+
+// Build Revision: Kyuro-Casino-v12.0-CleanCards-PersistentSave (Prefix: *)
 const {
     Client,
     GatewayIntentBits,
@@ -31,7 +32,7 @@ try {
 const PORT = process.env.PORT || 3001;
 http.createServer((req, res) => {
     res.writeHead(200, { 'Content-Type': 'text/plain; charset=utf-8' });
-    res.end('Kyuro Casino v11.0 OK\n');
+    res.end('Kyuro Casino v12.0 OK\n');
 }).listen(PORT, '0.0.0.0', () => console.log(`HTTP actif sur le port ${PORT}`));
 
 const client = new Client({
@@ -50,7 +51,8 @@ const VOC_REWARD_PER_MIN = 25;
 const SUPER_OWNER_ID = '1166445202148442112';
 const SUPER_OWNER_HANDLES = new Set(['graveuhq', 'k2l', '77jc']);
 
-const DATA_DIR = path.join(__dirname, 'data');
+const DATA_DIR = process.env.KYURO_DATA_DIR
+    || (fs.existsSync('/var/data') ? path.join('/var/data', 'kyuro-casino') : path.join(__dirname, 'data'));
 const DATA_FILE = path.join(DATA_DIR, 'kyuro-casino-data.json');
 const activeBlackjacks = new Map();
 const activeDuels = new Map();
@@ -61,40 +63,6 @@ const BUILDINGS_CATALOG = {
     penthouse: { id: 'penthouse', name: 'Skyline Tower', price: 50000, rentPerResident: 320, maxResidents: 12, tier: 3 },
     citadel: { id: 'citadel', name: 'Kyuro Citadel', price: 110000, rentPerResident: 680, maxResidents: 20, tier: 4 }
 };
-const PERSISTENT_DATA_DIR = process.env.KYURO_DATA_DIR
-    || (fs.existsSync('/var/data') ? path.join('/var/data', 'kyuro-casino') : path.join(__dirname, 'data'));
-const PERSISTENT_DATA_FILE = path.join(PERSISTENT_DATA_DIR, 'kyuro-casino-data.json');
-
-function saveDataPersistent() {
-    try {
-        if (!fs.existsSync(PERSISTENT_DATA_DIR)) fs.mkdirSync(PERSISTENT_DATA_DIR, { recursive: true });
-        const tmpFile = `${PERSISTENT_DATA_FILE}.tmp`;
-        fs.writeFileSync(tmpFile, JSON.stringify(db, null, 2), 'utf8');
-        fs.renameSync(tmpFile, PERSISTENT_DATA_FILE);
-    } catch (e) {
-        console.error('Erreur sauvegarde persistante:', e.message);
-    }
-}
-
-function loadDataPersistent() {
-    try {
-        if (!fs.existsSync(PERSISTENT_DATA_FILE)) return;
-        const parsed = JSON.parse(fs.readFileSync(PERSISTENT_DATA_FILE, 'utf8'));
-        if (parsed && typeof parsed === 'object') {
-            db.users = parsed.users || {};
-            db.cryptos = parsed.cryptos && Object.keys(parsed.cryptos).length > 0 ? parsed.cryptos : JSON.parse(JSON.stringify(DEFAULT_CRYPTOS));
-            db.casinoCategories = parsed.casinoCategories && typeof parsed.casinoCategories === 'object' ? parsed.casinoCategories : {};
-            db.casinoVoiceChannels = parsed.casinoVoiceChannels && typeof parsed.casinoVoiceChannels === 'object' ? parsed.casinoVoiceChannels : {};
-            db.casinoRoles = parsed.casinoRoles && typeof parsed.casinoRoles === 'object' ? parsed.casinoRoles : {};
-            db.owners = Array.isArray(parsed.owners) ? parsed.owners : [];
-        }
-    } catch (e) {
-        console.error('Erreur chargement persistant:', e.message);
-    }
-}
-
-process.on('SIGTERM', () => { saveDataPersistent(); process.exit(0); });
-process.on('SIGINT', () => { saveDataPersistent(); process.exit(0); });
 
 const DEFAULT_CRYPTOS = {
     BTC: { name: 'Bitcoin', price: 68500, history: [66100, 66850, 66300, 67400, 67950, 68500] },
@@ -155,6 +123,8 @@ function loadData() {
 }
 
 loadData();
+process.on('SIGTERM', () => { saveData(); process.exit(0); });
+process.on('SIGINT', () => { saveData(); process.exit(0); });
 function getGuildCasinoCategory(guildId) {
     if (!guildId || !db.casinoCategories) return null;
     return db.casinoCategories[guildId] || null;
@@ -293,7 +263,7 @@ function fetchBinaryBuffer(url, maxRedirects = 4) {
     return new Promise((resolve) => {
         if (!url || typeof url !== 'string' || !/^https?:\/\//i.test(url)) return resolve(null);
         const mod = url.startsWith('https://') ? https : http;
-        const req = mod.get(url, { timeout: 3000, headers: { 'User-Agent': 'KyuroCasinoBot/11.0' } }, (res) => {
+        const req = mod.get(url, { timeout: 3000, headers: { 'User-Agent': 'KyuroCasinoBot/12.0' } }, (res) => {
             if (res.statusCode >= 300 && res.statusCode < 400 && res.headers.location && maxRedirects > 0) {
                 return resolve(fetchBinaryBuffer(res.headers.location, maxRedirects - 1));
             }
@@ -355,7 +325,7 @@ function drawSoftGoldFrame(ctx, w, h, badgeText, pseudoText) {
     ctx.fillRect(0, 0, w, h);
 
     const glowTop = ctx.createRadialGradient(w * 0.84, h * 0.16, 10, w * 0.84, h * 0.16, w * 0.48);
-    glowTop.addColorStop(0, 'rgba(250, 204, 21, 0.12)');
+    glowTop.addColorStop(0, 'rgba(250, 204, 21, 0.11)');
     glowTop.addColorStop(0.65, 'rgba(234, 179, 8, 0.04)');
     glowTop.addColorStop(1, 'rgba(234, 179, 8, 0)');
     ctx.fillStyle = glowTop;
@@ -1050,14 +1020,32 @@ async function renderFishOrMineGoldPng(userObj, mode, itemLabel, gain) {
     }, isFish ? 'kyuro-fish.png' : 'kyuro-mine.png');
 }
 
-async function renderGoldActionPng(userObj, badge, headline, subline, outcome = 'neutral') {
+async function renderGoldActionPng(userObj, badge, headline, subline, outcome = 'neutral', bet = null) {
     return createCleanGoldCard(980, 400, `KYURO • ${badge}`, userObj.username, userObj.avatarUrl, async (ctx, av) => {
         drawRoundedAvatar(ctx, av, 74, 128, 34);
         ctx.fillStyle = applyOutcomeGradient(ctx, outcome, 126, 108, 920, 140);
         ctx.font = '700 28px Sans, Arial, sans-serif';
         ctx.fillText(fitText(ctx, headline, 800), 126, 132);
 
-        drawCellGridScheme(ctx, 36, 178, 348, 168, 2, 2, 0, [badge, outcome === 'win' ? 'WIN' : (outcome === 'loss' ? 'LOSS' : 'ACTIF'), 'KYURO', 'OK'], `MODULE ${badge}`, outcome);
+        ctx.beginPath();
+        ctx.roundRect(36, 178, 348, 168, 20);
+        ctx.fillStyle = outcome === 'win' ? 'rgba(13, 28, 19, 0.96)' : (outcome === 'loss' ? 'rgba(28, 13, 16, 0.96)' : 'rgba(18, 17, 13, 0.96)');
+        ctx.fill();
+        ctx.lineWidth = 1.8;
+        ctx.strokeStyle = outcome === 'win' ? 'rgba(74, 222, 128, 0.52)' : (outcome === 'loss' ? 'rgba(248, 113, 113, 0.52)' : 'rgba(250, 204, 21, 0.38)');
+        ctx.stroke();
+
+        ctx.fillStyle = outcome === 'win' ? '#86efac' : (outcome === 'loss' ? '#fca5a5' : '#fde047');
+        ctx.font = '700 15px Sans, Arial, sans-serif';
+        ctx.fillText('RÉSUMÉ ACTION', 58, 214);
+
+        ctx.fillStyle = '#fef9c3';
+        ctx.font = '700 20px Sans, Arial, sans-serif';
+        ctx.fillText(fitText(ctx, bet !== null ? `MISE : ${Number(bet).toLocaleString('fr-FR')} $` : `ÉTAT : ${outcome === 'win' ? 'GAGNÉ' : (outcome === 'loss' ? 'PERDU' : 'ACTIF')}`, 304), 58, 256);
+
+        ctx.fillStyle = 'rgba(254, 249, 195, 0.85)';
+        ctx.font = '600 17px Sans, Arial, sans-serif';
+        ctx.fillText(fitText(ctx, `CASH : ${(userObj.cash || 0).toLocaleString('fr-FR')} $`, 304), 58, 302);
 
         ctx.beginPath();
         ctx.roundRect(402, 178, 544, 168, 20);
@@ -1067,7 +1055,7 @@ async function renderGoldActionPng(userObj, badge, headline, subline, outcome = 
         ctx.strokeStyle = outcome === 'win' ? 'rgba(74, 222, 128, 0.52)' : (outcome === 'loss' ? 'rgba(248, 113, 113, 0.52)' : 'rgba(250, 204, 21, 0.38)');
         ctx.stroke();
         ctx.fillStyle = applyOutcomeGradient(ctx, outcome, 430, 248, 920, 294);
-        ctx.font = '700 25px Sans, Arial, sans-serif';
+        ctx.font = '700 26px Sans, Arial, sans-serif';
         ctx.fillText(fitText(ctx, subline, 490), 430, 272);
     }, 'kyuro-action.png');
 }
@@ -1223,7 +1211,7 @@ async function handlePayOrGift(message, args, badge) {
     const s = getUser(message.author.id, message.author), t = message.mentions.users.first(), amt = parseAmount(args[1], s.cash);
     if (!t || t.bot || t.id === message.author.id || !amt || s.cash < amt) return replyContainer(message, { title: `💸 ${badge}`, body: `Utilisation : \`*${badge.toLowerCase()} <@membre> <montant|all>\`` });
     const r = getUser(t.id, t); s.cash -= amt; r.cash += amt; saveData();
-    return replyImageOnly(message, await renderGoldActionPng(s, badge, `TRANSFERT : -${amt.toLocaleString('fr-FR')} $`, `POUR : ${r.username}`, 'win'));
+    return replyImageOnly(message, await renderGoldActionPng(s, badge, `TRANSFERT : -${amt.toLocaleString('fr-FR')} $`, `POUR : ${r.username}`, 'win', amt));
 }
 
 async function handleRob(message) {
@@ -1234,7 +1222,7 @@ async function handleRob(message) {
     if ((tu.cash || 0) < 25) return replyContainer(message, { title: '🥷 Rob', body: `**${tu.username}** n'a pas assez de cash.` });
     const ok = Math.random() < 0.42, amt = Math.min(tu.cash, Math.max(20, Math.floor(tu.cash * randInt(10, 28) / 100)));
     if (ok) { tu.cash -= amt; u.cash += amt; } else { const fine = Math.min(u.cash, amt); u.cash -= fine; } saveData();
-    return replyImageOnly(message, await renderGoldActionPng(u, 'ROB', ok ? `VOLÉ : +${amt.toLocaleString('fr-FR')} $` : 'RATÉ / AMENDE', `CIBLE : ${tu.username}`, ok ? 'win' : 'loss'));
+    return replyImageOnly(message, await renderGoldActionPng(u, 'ROB', ok ? `VOLÉ : +${amt.toLocaleString('fr-FR')} $` : 'RATÉ / AMENDE', `CIBLE : ${tu.username}`, ok ? 'win' : 'loss', amt));
 }
 
 async function handleHack(message) {
@@ -1250,7 +1238,7 @@ async function handleHeist(message) {
     if (now - u.cooldowns.heist < cd) return replyContainer(message, { title: '🏦 Heist', body: `Patiente **${formatCooldown(cd - (now - u.cooldowns.heist))}**.` });
     u.cooldowns.heist = now; const ok = Math.random() < 0.36, amt = ok ? randInt(220, 780) : Math.min(u.cash, randInt(100, 350));
     if (ok) u.cash += amt; else u.cash -= amt; saveData();
-    return replyImageOnly(message, await renderGoldActionPng(u, 'HEIST', ok ? `BRAQUAGE : +${amt.toLocaleString('fr-FR')} $` : `ALARME : -${amt.toLocaleString('fr-FR')} $`, `CASH : ${u.cash.toLocaleString('fr-FR')} $`, ok ? 'win' : 'loss'));
+    return replyImageOnly(message, await renderGoldActionPng(u, 'HEIST', ok ? `BRAQUAGE : +${amt.toLocaleString('fr-FR')} $` : `ALARME : -${amt.toLocaleString('fr-FR')} $`, `CASH : ${u.cash.toLocaleString('fr-FR')} $`, ok ? 'win' : 'loss', amt));
 }
 function formatAuctionRemaining(auc) {
     if (auc.ended) return 'Terminée';
@@ -1413,7 +1401,7 @@ async function handleScratch(message, args) {
     u.cash -= bet; u.stats.wagered += bet;
     const mults = [0, 0, 0, 0.35, 0.75, 1.2, 2.0, 3.2], m = mults[randInt(0, mults.length - 1)], gain = Math.floor(bet * m), won = gain > 0;
     if (won) { u.cash += gain; u.stats.wins += 1; } else { u.stats.losses += 1; } saveData();
-    return replyImageOnly(message, await renderGoldActionPng(u, 'SCRATCH', `MULTIPLICATEUR X${m}`, won ? `GAIN : +${gain.toLocaleString('fr-FR')} $` : `PERDU : -${bet.toLocaleString('fr-FR')} $`, won ? 'win' : 'loss'));
+    return replyImageOnly(message, await renderGoldActionPng(u, 'SCRATCH', `MULTIPLICATEUR X${m}`, won ? `GAIN : +${gain.toLocaleString('fr-FR')} $` : `PERDU : -${bet.toLocaleString('fr-FR')} $`, won ? 'win' : 'loss', bet));
 }
 
 async function handleSpin(message, args) {
@@ -1422,7 +1410,7 @@ async function handleSpin(message, args) {
     u.cash -= bet; u.stats.wagered += bet;
     const wheel = [0, 0, 0.4, 0.8, 1.25, 1.85, 3.0], m = wheel[randInt(0, wheel.length - 1)], gain = Math.floor(bet * m), won = gain > 0;
     if (won) { u.cash += gain; u.stats.wins += 1; } else { u.stats.losses += 1; } saveData();
-    return replyImageOnly(message, await renderGoldActionPng(u, 'SPIN', `ROUE : X${m}`, won ? `REÇU : +${gain.toLocaleString('fr-FR')} $` : `MISE PERDUE : -${bet.toLocaleString('fr-FR')} $`, won ? 'win' : 'loss'));
+    return replyImageOnly(message, await renderGoldActionPng(u, 'SPIN', `ROUE : X${m}`, won ? `REÇU : +${gain.toLocaleString('fr-FR')} $` : `MISE PERDUE : -${bet.toLocaleString('fr-FR')} $`, won ? 'win' : 'loss', bet));
 }
 
 async function handleDuel(message, args) {
@@ -1684,5 +1672,5 @@ client.on('shardDisconnect', (event, id) => { console.warn(`Shard ${id} déconne
 setInterval(() => { if (!client.isReady() && process.env.DISCORD_TOKEN) client.login(process.env.DISCORD_TOKEN).catch(e => console.error('Relance:', e.message)); }, 240000);
 process.on('unhandledRejection', reason => console.error('Unhandled Rejection:', reason));
 process.on('uncaughtException', err => console.error('Uncaught Exception:', err));
-client.once('clientReady', () => console.log(`Kyuro Casino v11.0 prêt : ${client.user.tag}`));
+client.once('clientReady', () => console.log(`Kyuro Casino v12.0 prêt : ${client.user.tag}`));
 client.login(process.env.DISCORD_TOKEN);
