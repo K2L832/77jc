@@ -1,4 +1,4 @@
-// Build Revision: Kyuro-Casino-v10.0-BlackGold-UHQ (Prefix: *)
+// Build Revision: Kyuro-Casino-v11.0-SoftGold-WinRedLossGreen (Prefix: *)
 const {
     Client,
     GatewayIntentBits,
@@ -31,7 +31,7 @@ try {
 const PORT = process.env.PORT || 3001;
 http.createServer((req, res) => {
     res.writeHead(200, { 'Content-Type': 'text/plain; charset=utf-8' });
-    res.end('Kyuro Casino v10.0 OK\n');
+    res.end('Kyuro Casino v11.0 OK\n');
 }).listen(PORT, '0.0.0.0', () => console.log(`HTTP actif sur le port ${PORT}`));
 
 const client = new Client({
@@ -63,10 +63,10 @@ const BUILDINGS_CATALOG = {
 };
 
 const DEFAULT_CRYPTOS = {
-    BTC: { name: 'Bitcoin', price: 68500, history: [64200, 65100, 64800, 66700, 67900, 68500] },
-    ETH: { name: 'Ethereum', price: 3450, history: [3180, 3240, 3210, 3320, 3390, 3450] },
-    KYR: { name: 'Kyuro Coin', price: 1250, history: [820, 910, 980, 1050, 1180, 1250] },
-    SOL: { name: 'Solana', price: 215, history: [185, 192, 189, 201, 208, 215] }
+    BTC: { name: 'Bitcoin', price: 68500, history: [66100, 66850, 66300, 67400, 67950, 68500] },
+    ETH: { name: 'Ethereum', price: 3450, history: [3310, 3365, 3340, 3405, 3425, 3450] },
+    KYR: { name: 'Kyuro Coin', price: 1250, history: [1090, 1135, 1110, 1185, 1220, 1250] },
+    SOL: { name: 'Solana', price: 215, history: [198, 204, 201, 208, 212, 215] }
 };
 
 let db = {
@@ -236,6 +236,16 @@ function parseDurationMs(rawDur) {
     return (ms >= 10000 && ms <= 86400000) ? ms : null;
 }
 
+function fitText(ctx, text, maxWidth, fallback = '') {
+    const raw = String(text ?? fallback);
+    if (!maxWidth || ctx.measureText(raw).width <= maxWidth) return raw;
+    let out = raw;
+    while (out.length > 1 && ctx.measureText(`${out}…`).width > maxWidth) {
+        out = out.slice(0, -1);
+    }
+    return `${out}…`;
+}
+
 function randInt(min, max) { return Math.floor(Math.random() * (max - min + 1)) + min; }
 function formatMoney(v) { return `${Math.floor(v).toLocaleString('fr-FR')} ${CURRENCY}`; }
 function formatCooldown(ms) {
@@ -249,7 +259,7 @@ function fetchBinaryBuffer(url, maxRedirects = 4) {
     return new Promise((resolve) => {
         if (!url || typeof url !== 'string' || !/^https?:\/\//i.test(url)) return resolve(null);
         const mod = url.startsWith('https://') ? https : http;
-        const req = mod.get(url, { timeout: 3000, headers: { 'User-Agent': 'KyuroCasinoBot/10.0' } }, (res) => {
+        const req = mod.get(url, { timeout: 3000, headers: { 'User-Agent': 'KyuroCasinoBot/11.0' } }, (res) => {
             if (res.statusCode >= 300 && res.statusCode < 400 && res.headers.location && maxRedirects > 0) {
                 return resolve(fetchBinaryBuffer(res.headers.location, maxRedirects - 1));
             }
@@ -276,7 +286,7 @@ async function loadAvatarImage(avatarUrl) {
         return null;
     }
 }
-function applyGoldGradient(ctx, x0, y0, x1, y1, c1 = '#fffbeb', c2 = '#fde047', c3 = '#eab308') {
+function applyGoldGradient(ctx, x0, y0, x1, y1, c1 = '#fef9c3', c2 = '#fde047', c3 = '#eab308') {
     const g = ctx.createLinearGradient(x0, y0, x1, y1);
     g.addColorStop(0, c1);
     g.addColorStop(0.55, c2);
@@ -284,59 +294,71 @@ function applyGoldGradient(ctx, x0, y0, x1, y1, c1 = '#fffbeb', c2 = '#fde047', 
     return g;
 }
 
-function drawGoldThemeFrame(ctx, w, h, badgeText, pseudoText) {
+function applyOutcomeGradient(ctx, outcome, x0, y0, x1, y1) {
+    if (outcome === 'win') {
+        const g = ctx.createLinearGradient(x0, y0, x1, y1);
+        g.addColorStop(0, '#dcfce7');
+        g.addColorStop(0.5, '#4ade80');
+        g.addColorStop(1, '#16a34a');
+        return g;
+    }
+    if (outcome === 'loss') {
+        const g = ctx.createLinearGradient(x0, y0, x1, y1);
+        g.addColorStop(0, '#fee2e2');
+        g.addColorStop(0.5, '#f87171');
+        g.addColorStop(1, '#dc2626');
+        return g;
+    }
+    return applyGoldGradient(ctx, x0, y0, x1, y1);
+}
+
+function drawSoftGoldFrame(ctx, w, h, badgeText, pseudoText) {
     const bgGrad = ctx.createLinearGradient(0, 0, w, h);
     bgGrad.addColorStop(0, '#070709');
-    bgGrad.addColorStop(0.5, '#11100d');
-    bgGrad.addColorStop(1, '#1c180e');
+    bgGrad.addColorStop(0.55, '#0e0d0b');
+    bgGrad.addColorStop(1, '#15120c');
     ctx.fillStyle = bgGrad;
     ctx.fillRect(0, 0, w, h);
 
-    const glowTop = ctx.createRadialGradient(w * 0.84, h * 0.16, 12, w * 0.84, h * 0.16, w * 0.52);
-    glowTop.addColorStop(0, 'rgba(250, 204, 21, 0.22)');
-    glowTop.addColorStop(0.6, 'rgba(234, 179, 8, 0.08)');
+    const glowTop = ctx.createRadialGradient(w * 0.84, h * 0.16, 10, w * 0.84, h * 0.16, w * 0.48);
+    glowTop.addColorStop(0, 'rgba(250, 204, 21, 0.12)');
+    glowTop.addColorStop(0.65, 'rgba(234, 179, 8, 0.04)');
     glowTop.addColorStop(1, 'rgba(234, 179, 8, 0)');
     ctx.fillStyle = glowTop;
     ctx.fillRect(0, 0, w, h);
 
-    const glowBot = ctx.createRadialGradient(w * 0.16, h * 0.88, 10, w * 0.16, h * 0.88, w * 0.44);
-    glowBot.addColorStop(0, 'rgba(245, 158, 11, 0.16)');
-    glowBot.addColorStop(1, 'rgba(245, 158, 11, 0)');
-    ctx.fillStyle = glowBot;
-    ctx.fillRect(0, 0, w, h);
-
     const cardGrad = ctx.createLinearGradient(14, 14, w - 14, h - 14);
-    cardGrad.addColorStop(0, 'rgba(13, 13, 16, 0.96)');
-    cardGrad.addColorStop(1, 'rgba(23, 20, 14, 0.95)');
+    cardGrad.addColorStop(0, 'rgba(11, 11, 14, 0.97)');
+    cardGrad.addColorStop(1, 'rgba(18, 16, 12, 0.96)');
 
     ctx.save();
     ctx.beginPath();
     ctx.roundRect(14, 14, w - 28, h - 28, 28);
     ctx.fillStyle = cardGrad;
     ctx.fill();
-    ctx.lineWidth = 2.2;
-    ctx.strokeStyle = 'rgba(250, 204, 21, 0.52)';
+    ctx.lineWidth = 2;
+    ctx.strokeStyle = 'rgba(250, 204, 21, 0.36)';
     ctx.stroke();
 
-    ctx.font = '700 17px Sans, Arial, sans-serif';
+    ctx.font = '700 16px Sans, Arial, sans-serif';
     const badgeW = Math.max(166, Math.ceil(ctx.measureText(badgeText).width + 36));
     ctx.beginPath();
     ctx.roundRect(32, 28, badgeW, 36, 14);
-    ctx.fillStyle = 'rgba(234, 179, 8, 0.18)';
+    ctx.fillStyle = 'rgba(234, 179, 8, 0.12)';
     ctx.fill();
-    ctx.lineWidth = 1.5;
-    ctx.strokeStyle = 'rgba(253, 224, 71, 0.72)';
+    ctx.lineWidth = 1.4;
+    ctx.strokeStyle = 'rgba(253, 224, 71, 0.52)';
     ctx.stroke();
 
-    ctx.fillStyle = applyGoldGradient(ctx, 32, 28, 32 + badgeW, 64, '#fffbeb', '#fde047', '#f59e0b');
+    ctx.fillStyle = applyGoldGradient(ctx, 32, 28, 32 + badgeW, 64, '#fef9c3', '#fde047', '#eab308');
     ctx.textBaseline = 'middle';
     ctx.fillText(badgeText, 50, 47);
 
     if (pseudoText) {
-        ctx.font = '700 19px Sans, Arial, sans-serif';
-        ctx.fillStyle = applyGoldGradient(ctx, w - 240, 28, w - 34, 64, '#fffbeb', '#fde68a', '#eab308');
+        ctx.font = '700 18px Sans, Arial, sans-serif';
+        ctx.fillStyle = applyGoldGradient(ctx, w - 260, 28, w - 34, 64, '#fef9c3', '#fde68a', '#eab308');
         ctx.textAlign = 'right';
-        ctx.fillText(pseudoText, w - 34, 47);
+        ctx.fillText(fitText(ctx, pseudoText, 240), w - 34, 47);
     }
     ctx.restore();
 }
@@ -344,9 +366,9 @@ function drawGoldThemeFrame(ctx, w, h, badgeText, pseudoText) {
 function drawRoundedAvatar(ctx, avatarImg, cx, cy, radius) {
     ctx.save();
     const ringGrad = ctx.createLinearGradient(cx - radius, cy - radius, cx + radius, cy + radius);
-    ringGrad.addColorStop(0, '#fffbeb');
+    ringGrad.addColorStop(0, '#fef9c3');
     ringGrad.addColorStop(0.55, '#fde047');
-    ringGrad.addColorStop(1, '#d97706');
+    ringGrad.addColorStop(1, '#ca8a04');
 
     ctx.beginPath();
     ctx.arc(cx, cy, radius + 4, 0, Math.PI * 2);
@@ -362,8 +384,8 @@ function drawRoundedAvatar(ctx, avatarImg, cx, cy, radius) {
         ctx.drawImage(avatarImg, cx - radius, cy - radius, radius * 2, radius * 2);
     } else {
         const fb = ctx.createLinearGradient(cx - radius, cy - radius, cx + radius, cy + radius);
-        fb.addColorStop(0, '#292212');
-        fb.addColorStop(1, '#121216');
+        fb.addColorStop(0, '#221d12');
+        fb.addColorStop(1, '#101014');
         ctx.fillStyle = fb;
         ctx.fillRect(cx - radius, cy - radius, radius * 2, radius * 2);
         ctx.fillStyle = '#fde047';
@@ -380,21 +402,29 @@ async function createCleanGoldCard(w, h, badgeText, pseudoText, avatarUrl, drawB
     const canvas = NapiCanvas.createCanvas(w, h);
     const ctx = canvas.getContext('2d');
     const avatarImg = await loadAvatarImage(avatarUrl);
-    drawGoldThemeFrame(ctx, w, h, badgeText, pseudoText);
+    drawSoftGoldFrame(ctx, w, h, badgeText, pseudoText);
     await drawBodyFn(ctx, avatarImg, w, h);
     return new AttachmentBuilder(await canvas.encode('png'), { name: filename });
 }
-function drawDieFace(ctx, x, y, size, val) {
+function drawDieFace(ctx, x, y, size, val, outcome = 'neutral') {
     const g = ctx.createLinearGradient(x, y, x + size, y + size);
-    g.addColorStop(0, '#241e11');
-    g.addColorStop(1, '#111115');
+    if (outcome === 'win') {
+        g.addColorStop(0, '#143322');
+        g.addColorStop(1, '#0c1c13');
+    } else if (outcome === 'loss') {
+        g.addColorStop(0, '#331418');
+        g.addColorStop(1, '#1c0c0e');
+    } else {
+        g.addColorStop(0, '#1d1910');
+        g.addColorStop(1, '#101014');
+    }
     ctx.save();
     ctx.beginPath();
     ctx.roundRect(x, y, size, size, 22);
     ctx.fillStyle = g;
     ctx.fill();
     ctx.lineWidth = 2.2;
-    ctx.strokeStyle = 'rgba(253, 224, 71, 0.78)';
+    ctx.strokeStyle = outcome === 'win' ? 'rgba(74, 222, 128, 0.72)' : (outcome === 'loss' ? 'rgba(248, 113, 113, 0.72)' : 'rgba(253, 224, 71, 0.62)');
     ctx.stroke();
 
     const cx = x + size / 2, cy = y + size / 2, off = size * 0.25, r = Math.max(7, size * 0.085);
@@ -406,7 +436,7 @@ function drawDieFace(ctx, x, y, size, val) {
         5: [[cx - off, cy - off], [cx + off, cy - off], [cx, cy], [cx - off, cy + off], [cx + off, cy + off]],
         6: [[cx - off, cy - off], [cx + off, cy - off], [cx - off, cy], [cx + off, cy], [cx - off, cy + off], [cx + off, cy + off]]
     };
-    ctx.fillStyle = applyGoldGradient(ctx, x, y, x + size, y + size, '#fffbeb', '#fde047', '#eab308');
+    ctx.fillStyle = applyOutcomeGradient(ctx, outcome, x, y, x + size, y + size);
     for (const [px, py] of (pipMap[val] || pipMap[1])) {
         ctx.beginPath();
         ctx.arc(px, py, r, 0, Math.PI * 2);
@@ -415,19 +445,19 @@ function drawDieFace(ctx, x, y, size, val) {
     ctx.restore();
 }
 
-function drawCellGridScheme(ctx, x, y, w, h, rows, cols, activeIdx, cellLabels, titleText) {
+function drawCellGridScheme(ctx, x, y, w, h, rows, cols, activeIdx, cellLabels, titleText, outcome = 'neutral') {
     ctx.save();
     ctx.beginPath();
     ctx.roundRect(x, y, w, h, 20);
-    ctx.fillStyle = 'rgba(10, 10, 14, 0.96)';
+    ctx.fillStyle = 'rgba(10, 10, 13, 0.96)';
     ctx.fill();
     ctx.lineWidth = 1.8;
-    ctx.strokeStyle = 'rgba(250, 204, 21, 0.45)';
+    ctx.strokeStyle = outcome === 'win' ? 'rgba(74, 222, 128, 0.45)' : (outcome === 'loss' ? 'rgba(248, 113, 113, 0.45)' : 'rgba(250, 204, 21, 0.36)');
     ctx.stroke();
 
-    ctx.fillStyle = applyGoldGradient(ctx, x + 18, y + 14, x + w - 18, y + 40, '#fffbeb', '#fde68a', '#eab308');
-    ctx.font = '700 16px Sans, Arial, sans-serif';
-    ctx.fillText(titleText, x + 20, y + 32);
+    ctx.fillStyle = applyOutcomeGradient(ctx, outcome, x + 18, y + 14, x + w - 18, y + 40);
+    ctx.font = '700 15px Sans, Arial, sans-serif';
+    ctx.fillText(fitText(ctx, titleText, w - 36), x + 20, y + 32);
 
     const padX = 18, padTop = 48, padBot = 16, gap = 8;
     const gridW = w - padX * 2, gridH = h - padTop - padBot;
@@ -447,24 +477,24 @@ function drawCellGridScheme(ctx, x, y, w, h, rows, cols, activeIdx, cellLabels, 
             ctx.beginPath();
             ctx.roundRect(bx, by, cw, ch, 10);
             if (isActive) {
-                ctx.fillStyle = 'rgba(250, 204, 21, 0.28)';
+                ctx.fillStyle = outcome === 'win' ? 'rgba(34, 197, 94, 0.28)' : (outcome === 'loss' ? 'rgba(239, 68, 68, 0.28)' : 'rgba(250, 204, 21, 0.24)');
             } else if (isGreenCell) {
-                ctx.fillStyle = 'rgba(22, 163, 74, 0.22)';
+                ctx.fillStyle = 'rgba(22, 163, 74, 0.18)';
             } else if (isRedCell) {
-                ctx.fillStyle = 'rgba(220, 38, 38, 0.22)';
+                ctx.fillStyle = 'rgba(220, 38, 38, 0.18)';
             } else {
-                ctx.fillStyle = 'rgba(24, 23, 19, 0.95)';
+                ctx.fillStyle = 'rgba(20, 19, 16, 0.95)';
             }
             ctx.fill();
-            ctx.lineWidth = isActive ? 2.4 : 1.4;
-            ctx.strokeStyle = isActive ? '#fde047' : 'rgba(253, 224, 71, 0.36)';
+            ctx.lineWidth = isActive ? 2.2 : 1.3;
+            ctx.strokeStyle = isActive ? (outcome === 'win' ? '#4ade80' : (outcome === 'loss' ? '#f87171' : '#fde047')) : 'rgba(253, 224, 71, 0.28)';
             ctx.stroke();
 
             ctx.fillStyle = isActive ? '#ffffff' : '#fde68a';
-            ctx.font = '700 14px Sans, Arial, sans-serif';
+            ctx.font = '700 13px Sans, Arial, sans-serif';
             ctx.textAlign = 'center';
             ctx.textBaseline = 'middle';
-            ctx.fillText(String(label), bx + cw / 2, by + ch / 2 + 1);
+            ctx.fillText(fitText(ctx, String(label), cw - 8), bx + cw / 2, by + ch / 2 + 1);
             ctx.textAlign = 'left';
             ctx.textBaseline = 'alphabetic';
         }
@@ -541,16 +571,16 @@ async function renderHelpGoldPng(tab = 'all') {
     const totalH = Math.max(430, panelTop + panelH + 34);
 
     return createCleanGoldCard(980, totalH, `KYURO HELP • ${active.toUpperCase()}`, 'PRÉFIXE *', null, async (ctx) => {
-        ctx.fillStyle = applyGoldGradient(ctx, 34, 92, 920, 126, '#fffbeb', '#fde68a', '#eab308');
+        ctx.fillStyle = applyGoldGradient(ctx, 34, 92, 920, 126, '#fef9c3', '#fde68a', '#eab308');
         ctx.font = '700 28px Sans, Arial, sans-serif';
-        ctx.fillText(sec.title, 34, 114);
+        ctx.fillText(fitText(ctx, sec.title, 900), 34, 114);
 
         ctx.beginPath();
         ctx.roundRect(34, panelTop, 912, panelH, 22);
-        ctx.fillStyle = 'rgba(15, 15, 19, 0.96)';
+        ctx.fillStyle = 'rgba(13, 13, 17, 0.96)';
         ctx.fill();
-        ctx.lineWidth = 1.8;
-        ctx.strokeStyle = 'rgba(250, 204, 21, 0.48)';
+        ctx.lineWidth = 1.6;
+        ctx.strokeStyle = 'rgba(250, 204, 21, 0.38)';
         ctx.stroke();
 
         items.forEach((line, idx) => {
@@ -560,15 +590,14 @@ async function renderHelpGoldPng(tab = 'all') {
             const by = panelTop + 16 + row * rowStep;
             ctx.beginPath();
             ctx.roundRect(bx, by, 434, 38, 12);
-            ctx.fillStyle = 'rgba(25, 22, 15, 0.95)';
+            ctx.fillStyle = 'rgba(21, 19, 14, 0.95)';
             ctx.fill();
-            ctx.strokeStyle = 'rgba(253, 224, 71, 0.36)';
+            ctx.strokeStyle = 'rgba(253, 224, 71, 0.28)';
             ctx.stroke();
 
-            ctx.fillStyle = applyGoldGradient(ctx, bx + 12, by + 8, bx + 422, by + 30, '#fffbeb', '#fde047', '#f59e0b');
-            ctx.font = '700 16px Sans, Arial, sans-serif';
-            const trimmed = line.length > 42 ? `${line.slice(0, 41)}…` : line;
-            ctx.fillText(trimmed, bx + 14, by + 24);
+            ctx.fillStyle = applyGoldGradient(ctx, bx + 12, by + 8, bx + 422, by + 30, '#fef9c3', '#fde047', '#eab308');
+            ctx.font = '700 15px Sans, Arial, sans-serif';
+            ctx.fillText(fitText(ctx, line, 404), bx + 14, by + 24);
         });
     }, 'kyuro-help.png');
 }
@@ -600,12 +629,12 @@ async function replyContainer(message, { title, body, footer, components = [] })
 async function renderWalletGoldPng(userObj, extra = '') {
     return createCleanGoldCard(980, 440, 'KYURO BANK', userObj.username, userObj.avatarUrl, async (ctx, av) => {
         drawRoundedAvatar(ctx, av, 72, 122, 34);
-        ctx.fillStyle = applyGoldGradient(ctx, 124, 92, 680, 126, '#fffbeb', '#fde68a', '#eab308');
+        ctx.fillStyle = applyGoldGradient(ctx, 124, 92, 680, 126, '#fef9c3', '#fde68a', '#eab308');
         ctx.font = '700 30px Sans, Arial, sans-serif';
         ctx.fillText('PORTEFEUILLE & BANQUE', 124, 114);
         ctx.fillStyle = '#fde047';
-        ctx.font = '600 18px Sans, Arial, sans-serif';
-        ctx.fillText(extra || 'Compte joueur Kyuro', 124, 144);
+        ctx.font = '600 17px Sans, Arial, sans-serif';
+        ctx.fillText(fitText(ctx, extra || 'Compte joueur Kyuro', 780), 124, 144);
 
         const total = (userObj.cash || 0) + (userObj.bank || 0);
         const boxes = [
@@ -617,20 +646,20 @@ async function renderWalletGoldPng(userObj, extra = '') {
             const x = 34 + i * 308, y = 184;
             ctx.beginPath();
             ctx.roundRect(x, y, 292, 208, 22);
-            ctx.fillStyle = 'rgba(22, 20, 14, 0.96)';
+            ctx.fillStyle = 'rgba(18, 17, 13, 0.96)';
             ctx.fill();
-            ctx.lineWidth = 1.8;
-            ctx.strokeStyle = 'rgba(250, 204, 21, 0.5)';
+            ctx.lineWidth = 1.6;
+            ctx.strokeStyle = 'rgba(250, 204, 21, 0.38)';
             ctx.stroke();
             ctx.fillStyle = '#fde047';
-            ctx.font = '700 16px Sans, Arial, sans-serif';
+            ctx.font = '700 15px Sans, Arial, sans-serif';
             ctx.fillText(b.title, x + 22, y + 38);
-            ctx.fillStyle = applyGoldGradient(ctx, x + 22, y + 84, x + 268, y + 124, '#ffffff', '#fde68a', '#eab308');
-            ctx.font = '700 32px Sans, Arial, sans-serif';
-            ctx.fillText(b.val, x + 22, y + 108);
-            ctx.fillStyle = 'rgba(253, 230, 138, 0.85)';
+            ctx.fillStyle = applyGoldGradient(ctx, x + 22, y + 84, x + 268, y + 124, '#fffbeb', '#fde68a', '#eab308');
+            ctx.font = '700 30px Sans, Arial, sans-serif';
+            ctx.fillText(fitText(ctx, b.val, 248), x + 22, y + 108);
+            ctx.fillStyle = 'rgba(253, 230, 138, 0.8)';
             ctx.font = '600 15px Sans, Arial, sans-serif';
-            ctx.fillText(b.sub, x + 22, y + 176);
+            ctx.fillText(fitText(ctx, b.sub, 248), x + 22, y + 176);
         });
     }, 'kyuro-wallet.png');
 }
@@ -639,22 +668,22 @@ async function renderMonopolyGoldPng(userObj, pendingRent, residentsCount, maxRe
     return createCleanGoldCard(980, 440, 'KYURO MONOPOLY', userObj.username, userObj.avatarUrl, async (ctx, av) => {
         drawRoundedAvatar(ctx, av, 72, 122, 34);
         const bCount = (userObj.buildings || []).length;
-        ctx.fillStyle = applyGoldGradient(ctx, 124, 96, 900, 128, '#fffbeb', '#fde68a', '#eab308');
-        ctx.font = '700 27px Sans, Arial, sans-serif';
-        ctx.fillText(`IMMEUBLES : ${bCount}  •  HABITANTS : ${residentsCount}/${maxResidentsCount}`, 124, 118);
+        ctx.fillStyle = applyGoldGradient(ctx, 124, 96, 900, 128, '#fef9c3', '#fde68a', '#eab308');
+        ctx.font = '700 26px Sans, Arial, sans-serif';
+        ctx.fillText(fitText(ctx, `IMMEUBLES : ${bCount}  •  HABITANTS : ${residentsCount}/${maxResidentsCount}`, 810), 124, 118);
         ctx.fillStyle = '#fde047';
-        ctx.font = '600 19px Sans, Arial, sans-serif';
-        ctx.fillText(`LOYERS À RÉCOLTER : +${Math.floor(pendingRent).toLocaleString('fr-FR')} $`, 124, 148);
+        ctx.font = '600 18px Sans, Arial, sans-serif';
+        ctx.fillText(fitText(ctx, `LOYERS À RÉCOLTER : +${Math.floor(pendingRent).toLocaleString('fr-FR')} $`, 810), 124, 148);
 
         ctx.beginPath();
         ctx.roundRect(34, 174, 912, 224, 22);
-        ctx.fillStyle = 'rgba(12, 12, 16, 0.96)';
+        ctx.fillStyle = 'rgba(11, 11, 14, 0.96)';
         ctx.fill();
-        ctx.strokeStyle = 'rgba(250, 204, 21, 0.48)';
+        ctx.strokeStyle = 'rgba(250, 204, 21, 0.36)';
         ctx.stroke();
 
         const baseY = 372;
-        ctx.fillStyle = '#facc15';
+        ctx.fillStyle = '#eab308';
         ctx.beginPath();
         ctx.roundRect(54, baseY, 872, 5, 3);
         ctx.fill();
@@ -669,10 +698,10 @@ async function renderMonopolyGoldPng(userObj, pendingRent, residentsCount, maxRe
             const by = baseY - bh;
             ctx.beginPath();
             ctx.roundRect(bx, by, bw, bh, 14);
-            ctx.fillStyle = 'rgba(34, 28, 15, 0.95)';
+            ctx.fillStyle = 'rgba(26, 22, 13, 0.95)';
             ctx.fill();
-            ctx.lineWidth = 2;
-            ctx.strokeStyle = '#fde047';
+            ctx.lineWidth = 1.8;
+            ctx.strokeStyle = 'rgba(253, 224, 71, 0.72)';
             ctx.stroke();
         }
     }, 'kyuro-monopoly.png');
@@ -684,19 +713,23 @@ async function renderCryptoGoldPng(userObj, symbol, name, price, history, userQt
         const vals = history.length > 1 ? history : [price, price];
         const prev = vals[vals.length - 2] || price;
         const pct = prev > 0 ? (((price - prev) / prev) * 100).toFixed(2) : '0.00';
-        ctx.fillStyle = applyGoldGradient(ctx, 120, 96, 880, 128, '#fffbeb', '#fde68a', '#eab308');
-        ctx.font = '700 28px Sans, Arial, sans-serif';
-        ctx.fillText(`${name} — ${price.toLocaleString('fr-FR')} $ (${Number(pct) >= 0 ? '+' : ''}${pct}%)`, 120, 118);
-        ctx.fillStyle = '#fde047';
-        ctx.font = '600 18px Sans, Arial, sans-serif';
-        ctx.fillText(`PORTEFEUILLE : ${Number(userQty || 0).toFixed(4)} ${symbol}  •  VALEUR : ${Math.floor((userQty || 0) * price).toLocaleString('fr-FR')} $`, 120, 146);
+        const isUp = Number(pct) >= 0;
+        const trendOutcome = isUp ? 'win' : 'loss';
+
+        ctx.fillStyle = applyGoldGradient(ctx, 120, 96, 880, 128, '#fef9c3', '#fde68a', '#eab308');
+        ctx.font = '700 26px Sans, Arial, sans-serif';
+        ctx.fillText(fitText(ctx, `${name} — ${price.toLocaleString('fr-FR')} $ (${isUp ? '+' : ''}${pct}%)`, 820), 120, 118);
+        ctx.fillStyle = isUp ? '#4ade80' : '#f87171';
+        ctx.font = '600 17px Sans, Arial, sans-serif';
+        ctx.fillText(fitText(ctx, `PORTEFEUILLE : ${Number(userQty || 0).toFixed(4)} ${symbol}  •  VALEUR : ${Math.floor((userQty || 0) * price).toLocaleString('fr-FR')} $`, 820), 120, 146);
 
         const gx = 34, gy = 172, gw = 912, gh = 224;
         ctx.beginPath();
         ctx.roundRect(gx, gy, gw, gh, 22);
-        ctx.fillStyle = 'rgba(10, 10, 14, 0.96)';
+        ctx.fillStyle = 'rgba(10, 10, 13, 0.96)';
         ctx.fill();
-        ctx.strokeStyle = 'rgba(250, 204, 21, 0.52)';
+        ctx.lineWidth = 1.8;
+        ctx.strokeStyle = isUp ? 'rgba(74, 222, 128, 0.42)' : 'rgba(248, 113, 113, 0.42)';
         ctx.stroke();
 
         const minV = Math.min(...vals), maxV = Math.max(...vals), span = Math.max(1, maxV - minV);
@@ -706,35 +739,106 @@ async function renderCryptoGoldPng(userObj, symbol, name, price, history, userQt
         }));
         ctx.beginPath();
         pts.forEach((p, idx) => idx === 0 ? ctx.moveTo(p.x, p.y) : ctx.lineTo(p.x, p.y));
-        ctx.strokeStyle = applyGoldGradient(ctx, gx, gy + gh, gx + gw, gy, '#f59e0b', '#fde047', '#fffbeb');
+        ctx.strokeStyle = applyOutcomeGradient(ctx, trendOutcome, gx, gy + gh, gx + gw, gy);
         ctx.lineWidth = 4;
         ctx.stroke();
 
         for (const p of pts) {
             ctx.beginPath();
             ctx.arc(p.x, p.y, 4.5, 0, Math.PI * 2);
-            ctx.fillStyle = '#fde047';
+            ctx.fillStyle = isUp ? '#4ade80' : '#f87171';
             ctx.fill();
         }
     }, 'kyuro-crypto.png');
 }
-async function renderSlotsGoldPng(userObj, reels, bet, statusText) {
+async function renderCrashGoldPng(userObj, crashAt, targetMult, bet, statusText, won) {
+    const outcome = won ? 'win' : 'loss';
+    return createCleanGoldCard(980, 430, 'KYURO CRASH', `${userObj.username} • ${bet.toLocaleString('fr-FR')} $`, userObj.avatarUrl, async (ctx, av) => {
+        drawRoundedAvatar(ctx, av, 72, 120, 30);
+        ctx.fillStyle = applyOutcomeGradient(ctx, outcome, 118, 98, 900, 130);
+        ctx.font = '700 26px Sans, Arial, sans-serif';
+        ctx.fillText(fitText(ctx, statusText, 810), 118, 126);
+
+        const gx = 36, gy = 170, gw = 564, gh = 204;
+        ctx.beginPath();
+        ctx.roundRect(gx, gy, gw, gh, 20);
+        ctx.fillStyle = won ? 'rgba(10, 22, 15, 0.96)' : 'rgba(24, 10, 12, 0.96)';
+        ctx.fill();
+        ctx.lineWidth = 2;
+        ctx.strokeStyle = won ? 'rgba(74, 222, 128, 0.58)' : 'rgba(248, 113, 113, 0.58)';
+        ctx.stroke();
+
+        const curvePts = won
+            ? [{ x: gx + 28, y: gy + gh - 28 }, { x: gx + 170, y: gy + gh - 64 }, { x: gx + 340, y: gy + gh - 118 }, { x: gx + gw - 34, y: gy + 32 }]
+            : [{ x: gx + 28, y: gy + gh - 34 }, { x: gx + 190, y: gy + gh - 84 }, { x: gx + 360, y: gy + 58 }, { x: gx + gw - 34, y: gy + gh - 44 }];
+        ctx.beginPath();
+        curvePts.forEach((p, idx) => idx === 0 ? ctx.moveTo(p.x, p.y) : ctx.lineTo(p.x, p.y));
+        ctx.strokeStyle = applyOutcomeGradient(ctx, outcome, gx, gy + gh, gx + gw, gy);
+        ctx.lineWidth = 4.2;
+        ctx.stroke();
+
+        ctx.beginPath();
+        ctx.roundRect(622, 170, 324, 204, 20);
+        ctx.fillStyle = won ? 'rgba(13, 28, 19, 0.96)' : 'rgba(28, 13, 16, 0.96)';
+        ctx.fill();
+        ctx.lineWidth = 2;
+        ctx.strokeStyle = won ? 'rgba(74, 222, 128, 0.58)' : 'rgba(248, 113, 113, 0.58)';
+        ctx.stroke();
+
+        ctx.fillStyle = won ? '#86efac' : '#fca5a5';
+        ctx.font = '700 17px Sans, Arial, sans-serif';
+        ctx.fillText(fitText(ctx, `CIBLE : X${targetMult}  •  CRASH : X${crashAt}`, 276), 646, 222);
+
+        ctx.fillStyle = applyOutcomeGradient(ctx, outcome, 646, 266, 924, 314);
+        ctx.font = '700 23px Sans, Arial, sans-serif';
+        ctx.fillText(fitText(ctx, statusText, 276), 646, 294);
+    }, 'kyuro-crash.png');
+}
+
+async function renderCoinflipGoldPng(userObj, side, out, bet, statusText, won) {
+    const outcome = won ? 'win' : 'loss';
+    return createCleanGoldCard(980, 420, 'KYURO COINFLIP', `${userObj.username} • ${bet.toLocaleString('fr-FR')} $`, userObj.avatarUrl, async (ctx, av) => {
+        drawRoundedAvatar(ctx, av, 72, 120, 30);
+        ctx.fillStyle = applyOutcomeGradient(ctx, outcome, 118, 98, 900, 130);
+        ctx.font = '700 26px Sans, Arial, sans-serif';
+        ctx.fillText(fitText(ctx, statusText, 810), 118, 126);
+
+        ctx.beginPath();
+        ctx.arc(152, 260, 82, 0, Math.PI * 2);
+        ctx.fillStyle = won ? 'rgba(14, 32, 21, 0.96)' : 'rgba(32, 14, 17, 0.96)';
+        ctx.fill();
+        ctx.lineWidth = 3.2;
+        ctx.strokeStyle = won ? '#4ade80' : '#f87171';
+        ctx.stroke();
+        ctx.fillStyle = '#ffffff';
+        ctx.font = '700 26px Sans, Arial, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(out.toUpperCase(), 152, 262);
+        ctx.textAlign = 'left';
+        ctx.textBaseline = 'alphabetic';
+
+        drawCellGridScheme(ctx, 264, 178, 682, 166, 1, 2, out === 'pile' ? 0 : 1, ['PILE', 'FACE'], `CHOIX : ${side.toUpperCase()}  •  ${statusText}`, outcome);
+    }, 'kyuro-coinflip.png');
+}
+async function renderSlotsGoldPng(userObj, reels, bet, statusText, won) {
+    const outcome = won ? 'win' : 'loss';
     return createCleanGoldCard(980, 440, 'KYURO SLOTS', `${userObj.username} • ${bet.toLocaleString('fr-FR')} $`, userObj.avatarUrl, async (ctx, av) => {
         drawRoundedAvatar(ctx, av, 72, 116, 30);
-        ctx.fillStyle = applyGoldGradient(ctx, 118, 96, 900, 128, '#fffbeb', '#fde68a', '#eab308');
-        ctx.font = '700 27px Sans, Arial, sans-serif';
-        ctx.fillText(statusText, 118, 122);
+        ctx.fillStyle = applyOutcomeGradient(ctx, outcome, 118, 96, 900, 128);
+        ctx.font = '700 26px Sans, Arial, sans-serif';
+        ctx.fillText(fitText(ctx, statusText, 810), 118, 122);
 
         const cabX = 34, cabY = 160, cabW = 866, cabH = 242;
         ctx.beginPath();
         ctx.roundRect(cabX, cabY, cabW, cabH, 22);
-        ctx.fillStyle = 'rgba(15, 15, 20, 0.96)';
+        ctx.fillStyle = 'rgba(13, 13, 17, 0.96)';
         ctx.fill();
-        ctx.lineWidth = 2;
-        ctx.strokeStyle = 'rgba(250, 204, 21, 0.65)';
+        ctx.lineWidth = 1.8;
+        ctx.strokeStyle = won ? 'rgba(74, 222, 128, 0.55)' : 'rgba(248, 113, 113, 0.55)';
         ctx.stroke();
 
-        ctx.fillStyle = '#facc15';
+        ctx.fillStyle = won ? '#4ade80' : '#f87171';
         ctx.beginPath();
         ctx.roundRect(cabX + cabW + 12, cabY + 56, 14, 126, 7);
         ctx.fill();
@@ -748,13 +852,13 @@ async function renderSlotsGoldPng(userObj, reels, bet, statusText) {
             const rx = cabX + 26 + i * 276, ry = cabY + 26, rw = 258, rh = 190;
             ctx.beginPath();
             ctx.roundRect(rx, ry, rw, rh, 18);
-            ctx.fillStyle = 'rgba(28, 24, 15, 0.96)';
+            ctx.fillStyle = won ? 'rgba(15, 31, 22, 0.96)' : 'rgba(30, 15, 18, 0.96)';
             ctx.fill();
-            ctx.strokeStyle = 'rgba(253, 224, 71, 0.65)';
+            ctx.strokeStyle = won ? 'rgba(74, 222, 128, 0.55)' : 'rgba(248, 113, 113, 0.55)';
             ctx.stroke();
 
-            ctx.fillStyle = applyGoldGradient(ctx, rx, ry, rx + rw, ry + rh, '#fffbeb', '#fde047', '#eab308');
-            ctx.font = '700 38px Sans, Arial, sans-serif';
+            ctx.fillStyle = applyOutcomeGradient(ctx, outcome, rx, ry, rx + rw, ry + rh);
+            ctx.font = '700 36px Sans, Arial, sans-serif';
             ctx.textAlign = 'center';
             ctx.textBaseline = 'middle';
             ctx.fillText(labels[sym] || 'WIN', rx + rw / 2, ry + rh / 2 + 2);
@@ -764,92 +868,31 @@ async function renderSlotsGoldPng(userObj, reels, bet, statusText) {
     }, 'kyuro-slots.png');
 }
 
-async function renderDiceGoldPng(userObj, roll, guess, bet, statusText) {
+async function renderDiceGoldPng(userObj, roll, guess, bet, statusText, won) {
+    const outcome = won ? 'win' : 'loss';
     return createCleanGoldCard(980, 430, 'KYURO DICE', `${userObj.username} • ${bet.toLocaleString('fr-FR')} $`, userObj.avatarUrl, async (ctx, av) => {
         drawRoundedAvatar(ctx, av, 72, 120, 30);
-        ctx.fillStyle = applyGoldGradient(ctx, 118, 98, 900, 130, '#fffbeb', '#fde68a', '#eab308');
-        ctx.font = '700 27px Sans, Arial, sans-serif';
-        ctx.fillText(statusText, 118, 126);
+        ctx.fillStyle = applyOutcomeGradient(ctx, outcome, 118, 98, 900, 130);
+        ctx.font = '700 26px Sans, Arial, sans-serif';
+        ctx.fillText(fitText(ctx, statusText, 810), 118, 126);
 
-        drawDieFace(ctx, 50, 174, 180, roll);
-        drawDieFace(ctx, 254, 174, 180, guess);
-        ctx.fillStyle = '#fde047';
-        ctx.font = '700 16px Sans, Arial, sans-serif';
+        drawDieFace(ctx, 50, 174, 180, roll, outcome);
+        drawDieFace(ctx, 254, 174, 180, guess, outcome);
+        ctx.fillStyle = won ? '#86efac' : '#fca5a5';
+        ctx.font = '700 15px Sans, Arial, sans-serif';
         ctx.fillText('RÉSULTAT DÉ', 50, 378);
         ctx.fillText('TON CHOIX', 254, 378);
 
-        drawCellGridScheme(ctx, 458, 174, 488, 180, 2, 3, Math.max(0, Math.min(5, roll - 1)), ['1', '2', '3', '4', '5', '6'], 'GRILLE DES FACES (1–6)');
+        drawCellGridScheme(ctx, 458, 174, 488, 180, 2, 3, Math.max(0, Math.min(5, roll - 1)), ['1', '2', '3', '4', '5', '6'], 'GRILLE DES FACES (1–6)', outcome);
     }, 'kyuro-dice.png');
 }
-
-async function renderCrashGoldPng(userObj, crashAt, targetMult, bet, statusText) {
-    return createCleanGoldCard(980, 430, 'KYURO CRASH', `${userObj.username} • ${bet.toLocaleString('fr-FR')} $`, userObj.avatarUrl, async (ctx, av) => {
-        drawRoundedAvatar(ctx, av, 72, 120, 30);
-        ctx.fillStyle = applyGoldGradient(ctx, 118, 98, 900, 130, '#fffbeb', '#fde68a', '#eab308');
-        ctx.font = '700 26px Sans, Arial, sans-serif';
-        ctx.fillText(statusText, 118, 126);
-
-        const gx = 36, gy = 170, gw = 564, gh = 204;
-        ctx.beginPath();
-        ctx.roundRect(gx, gy, gw, gh, 20);
-        ctx.fillStyle = 'rgba(12, 12, 16, 0.96)';
-        ctx.fill();
-        ctx.strokeStyle = 'rgba(250, 204, 21, 0.5)';
-        ctx.stroke();
-
-        const curvePts = [{ x: gx + 28, y: gy + gh - 28 }, { x: gx + 180, y: gy + gh - 56 }, { x: gx + 350, y: gy + gh - 104 }, { x: gx + gw - 34, y: gy + 34 }];
-        ctx.beginPath();
-        curvePts.forEach((p, idx) => idx === 0 ? ctx.moveTo(p.x, p.y) : ctx.lineTo(p.x, p.y));
-        ctx.strokeStyle = applyGoldGradient(ctx, gx, gy + gh, gx + gw, gy, '#f59e0b', '#fde047', '#fffbeb');
-        ctx.lineWidth = 4;
-        ctx.stroke();
-
-        ctx.beginPath();
-        ctx.roundRect(622, 170, 324, 204, 20);
-        ctx.fillStyle = 'rgba(22, 20, 14, 0.96)';
-        ctx.fill();
-        ctx.strokeStyle = 'rgba(250, 204, 21, 0.5)';
-        ctx.stroke();
-        ctx.fillStyle = '#fde047';
-        ctx.font = '700 18px Sans, Arial, sans-serif';
-        ctx.fillText(`CIBLE : X${targetMult}  •  CRASH : X${crashAt}`, 646, 224);
-        ctx.fillStyle = applyGoldGradient(ctx, 646, 274, 924, 316, '#fffbeb', '#fde68a', '#eab308');
-        ctx.font = '700 24px Sans, Arial, sans-serif';
-        ctx.fillText(statusText, 646, 296);
-    }, 'kyuro-crash.png');
-}
-
-async function renderCoinflipGoldPng(userObj, side, out, bet, statusText) {
-    return createCleanGoldCard(980, 420, 'KYURO COINFLIP', `${userObj.username} • ${bet.toLocaleString('fr-FR')} $`, userObj.avatarUrl, async (ctx, av) => {
-        drawRoundedAvatar(ctx, av, 72, 120, 30);
-        ctx.fillStyle = applyGoldGradient(ctx, 118, 98, 900, 130, '#fffbeb', '#fde68a', '#eab308');
-        ctx.font = '700 27px Sans, Arial, sans-serif';
-        ctx.fillText(statusText, 118, 126);
-
-        ctx.beginPath();
-        ctx.arc(152, 260, 82, 0, Math.PI * 2);
-        ctx.fillStyle = 'rgba(34, 28, 15, 0.96)';
-        ctx.fill();
-        ctx.lineWidth = 3.5;
-        ctx.strokeStyle = '#fde047';
-        ctx.stroke();
-        ctx.fillStyle = '#fffbeb';
-        ctx.font = '700 28px Sans, Arial, sans-serif';
-        ctx.textAlign = 'center';
-        ctx.textBaseline = 'middle';
-        ctx.fillText(out.toUpperCase(), 152, 262);
-        ctx.textAlign = 'left';
-        ctx.textBaseline = 'alphabetic';
-
-        drawCellGridScheme(ctx, 264, 178, 682, 166, 1, 2, out === 'pile' ? 0 : 1, ['PILE', 'FACE'], `CHOIX : ${side.toUpperCase()}  •  ${statusText}`);
-    }, 'kyuro-coinflip.png');
-}
-async function renderRouletteGoldPng(userObj, num, color, choiceLabel, bet, statusText) {
+async function renderRouletteGoldPng(userObj, num, color, choiceLabel, bet, statusText, won) {
+    const outcome = won ? 'win' : 'loss';
     return createCleanGoldCard(980, 445, 'KYURO ROULETTE', `${userObj.username} • ${bet.toLocaleString('fr-FR')} $`, userObj.avatarUrl, async (ctx, av) => {
         drawRoundedAvatar(ctx, av, 72, 116, 30);
-        ctx.fillStyle = applyGoldGradient(ctx, 118, 94, 920, 126, '#fffbeb', '#fde68a', '#eab308');
-        ctx.font = '700 25px Sans, Arial, sans-serif';
-        ctx.fillText(`SORTIE : ${num} (${color.toUpperCase()})  •  TON CHOIX : ${choiceLabel.toUpperCase()}  •  ${statusText}`, 118, 122);
+        ctx.fillStyle = applyOutcomeGradient(ctx, outcome, 118, 94, 920, 126);
+        ctx.font = '700 24px Sans, Arial, sans-serif';
+        ctx.fillText(fitText(ctx, `SORTIE : ${num} (${color.toUpperCase()})  •  CHOIX : ${choiceLabel.toUpperCase()}  •  ${statusText}`, 815), 118, 122);
 
         const reds = new Set([1,3,5,7,9,12,14,16,18,19,21,23,25,27,30,32,34,36]);
         const boardCells = ['0V'];
@@ -857,54 +900,54 @@ async function renderRouletteGoldPng(userObj, num, color, choiceLabel, bet, stat
             boardCells.push(`${reds.has(n) ? 'R' : 'N'}${n}`);
         }
         const activeIdx = num === 0 ? 0 : (num <= 11 ? num : 1 + ((num - 1) % 11));
-        drawCellGridScheme(ctx, 34, 162, 576, 242, 3, 4, activeIdx, boardCells, 'TABLEAU DES CASES (ROUGE / NOIR / VERT)');
+        drawCellGridScheme(ctx, 34, 162, 576, 242, 3, 4, activeIdx, boardCells, 'TABLEAU DES CASES (ROUGE / NOIR / VERT)', outcome);
 
         ctx.beginPath();
         ctx.roundRect(628, 162, 318, 242, 20);
-        ctx.fillStyle = 'rgba(20, 18, 13, 0.96)';
+        ctx.fillStyle = won ? 'rgba(13, 28, 19, 0.96)' : 'rgba(28, 13, 16, 0.96)';
         ctx.fill();
         ctx.lineWidth = 2;
-        ctx.strokeStyle = 'rgba(250, 204, 21, 0.58)';
+        ctx.strokeStyle = won ? 'rgba(74, 222, 128, 0.58)' : 'rgba(248, 113, 113, 0.58)';
         ctx.stroke();
 
-        ctx.fillStyle = '#fde047';
-        ctx.font = '700 16px Sans, Arial, sans-serif';
-        ctx.fillText('RÉSULTAT DU TIRAGE', 652, 198);
+        ctx.fillStyle = won ? '#86efac' : '#fca5a5';
+        ctx.font = '700 15px Sans, Arial, sans-serif';
+        ctx.fillText('RÉSULTAT DU TIRAGE', 650, 196);
 
-        ctx.fillStyle = applyGoldGradient(ctx, 652, 224, 920, 276, '#ffffff', '#fde047', '#f59e0b');
-        ctx.font = '700 44px Sans, Arial, sans-serif';
-        ctx.fillText(`${num} • ${color.toUpperCase()}`, 652, 258);
+        ctx.fillStyle = applyOutcomeGradient(ctx, outcome, 650, 220, 920, 272);
+        ctx.font = '700 38px Sans, Arial, sans-serif';
+        ctx.fillText(fitText(ctx, `${num} • ${color.toUpperCase()}`, 274), 650, 254);
 
-        ctx.fillStyle = '#fde68a';
-        ctx.font = '700 18px Sans, Arial, sans-serif';
-        ctx.fillText(`TON PARI : ${choiceLabel.toUpperCase()}`, 652, 306);
-        ctx.fillStyle = '#fffbeb';
-        ctx.font = '700 21px Sans, Arial, sans-serif';
-        ctx.fillText(statusText, 652, 344);
-        ctx.fillStyle = 'rgba(253, 230, 138, 0.85)';
+        ctx.fillStyle = '#fef9c3';
+        ctx.font = '700 17px Sans, Arial, sans-serif';
+        ctx.fillText(fitText(ctx, `TON PARI : ${choiceLabel.toUpperCase()}`, 274), 650, 304);
+        ctx.fillStyle = won ? '#4ade80' : '#f87171';
+        ctx.font = '700 20px Sans, Arial, sans-serif';
+        ctx.fillText(fitText(ctx, statusText, 274), 650, 342);
+        ctx.fillStyle = 'rgba(254, 249, 195, 0.85)';
         ctx.font = '600 16px Sans, Arial, sans-serif';
-        ctx.fillText(`CASH : ${(userObj.cash || 0).toLocaleString('fr-FR')} $`, 652, 378);
+        ctx.fillText(fitText(ctx, `CASH : ${(userObj.cash || 0).toLocaleString('fr-FR')} $`, 274), 650, 378);
     }, 'kyuro-roulette.png');
 }
-async function renderBlackjackGoldPng(userObj, bet, pCards, pVal, dCards, dVal, statusText) {
+async function renderBlackjackGoldPng(userObj, bet, pCards, pVal, dCards, dVal, statusText, outcome = 'neutral') {
     const suitSym = { S: '♠', H: '♥', D: '♦', C: '♣' };
     const isRedSuit = (c) => ['H', 'D'].includes(c.slice(-1));
     return createCleanGoldCard(980, 440, 'KYURO BLACKJACK', `${userObj.username} • ${bet.toLocaleString('fr-FR')} $`, userObj.avatarUrl, async (ctx, av) => {
         drawRoundedAvatar(ctx, av, 72, 116, 28);
-        ctx.fillStyle = applyGoldGradient(ctx, 114, 100, 900, 130, '#fffbeb', '#fde68a', '#eab308');
+        ctx.fillStyle = applyGoldGradient(ctx, 114, 100, 900, 130, '#fef9c3', '#fde68a', '#eab308');
         ctx.font = '700 24px Sans, Arial, sans-serif';
-        ctx.fillText(`TA MAIN (${pVal})`, 114, 124);
-        ctx.fillText(`CROUPIER (${dVal})`, 536, 124);
+        ctx.fillText(fitText(ctx, `TA MAIN (${pVal})`, 360), 114, 124);
+        ctx.fillText(fitText(ctx, `CROUPIER (${dVal})`, 380), 536, 124);
 
         const drawCardBox = (card, cx, cy) => {
             const hidden = card === '??';
             const red = !hidden && isRedSuit(card);
             ctx.beginPath();
             ctx.roundRect(cx, cy, 80, 122, 14);
-            ctx.fillStyle = hidden ? '#1c180e' : '#fffbeb';
+            ctx.fillStyle = hidden ? '#18150e' : '#fffbeb';
             ctx.fill();
             ctx.lineWidth = 2.2;
-            ctx.strokeStyle = hidden ? '#facc15' : (red ? '#dc2626' : '#d97706');
+            ctx.strokeStyle = hidden ? '#eab308' : (red ? '#dc2626' : '#ca8a04');
             ctx.stroke();
 
             if (hidden) {
@@ -934,13 +977,13 @@ async function renderBlackjackGoldPng(userObj, bet, pCards, pVal, dCards, dVal, 
 
         ctx.beginPath();
         ctx.roundRect(36, 306, 910, 74, 18);
-        ctx.fillStyle = 'rgba(22, 20, 14, 0.96)';
+        ctx.fillStyle = outcome === 'win' ? 'rgba(13, 28, 19, 0.96)' : (outcome === 'loss' ? 'rgba(28, 13, 16, 0.96)' : 'rgba(18, 17, 13, 0.96)');
         ctx.fill();
-        ctx.strokeStyle = 'rgba(250, 204, 21, 0.45)';
+        ctx.strokeStyle = outcome === 'win' ? 'rgba(74, 222, 128, 0.55)' : (outcome === 'loss' ? 'rgba(248, 113, 113, 0.55)' : 'rgba(250, 204, 21, 0.36)');
         ctx.stroke();
-        ctx.fillStyle = applyGoldGradient(ctx, 60, 330, 920, 362, '#fffbeb', '#fde047', '#f59e0b');
-        ctx.font = '700 25px Sans, Arial, sans-serif';
-        ctx.fillText(statusText, 60, 352);
+        ctx.fillStyle = applyOutcomeGradient(ctx, outcome, 60, 330, 920, 362);
+        ctx.font = '700 24px Sans, Arial, sans-serif';
+        ctx.fillText(fitText(ctx, statusText, 860), 60, 352);
     }, 'kyuro-blackjack.png');
 }
 async function renderFishOrMineGoldPng(userObj, mode, itemLabel, gain) {
@@ -949,54 +992,55 @@ async function renderFishOrMineGoldPng(userObj, mode, itemLabel, gain) {
     const activeIdx = Math.max(0, slots.indexOf(itemLabel));
     return createCleanGoldCard(980, 420, `KYURO ${mode}`, userObj.username, userObj.avatarUrl, async (ctx, av) => {
         drawRoundedAvatar(ctx, av, 72, 120, 30);
-        ctx.fillStyle = applyGoldGradient(ctx, 118, 98, 900, 130, '#fffbeb', '#fde68a', '#eab308');
+        ctx.fillStyle = applyGoldGradient(ctx, 118, 98, 900, 130, '#fef9c3', '#fde68a', '#eab308');
         ctx.font = '700 28px Sans, Arial, sans-serif';
-        ctx.fillText(`${isFish ? 'PRISE' : 'FILON'} : ${itemLabel}`, 118, 126);
+        ctx.fillText(fitText(ctx, `${isFish ? 'PRISE' : 'FILON'} : ${itemLabel}`, 810), 118, 126);
 
-        drawCellGridScheme(ctx, 36, 172, 444, 186, 2, 3, activeIdx, slots, isFish ? 'CASES DE PÊCHE' : 'CASES D’EXTRACTION');
+        drawCellGridScheme(ctx, 36, 172, 444, 186, 2, 3, activeIdx, slots, isFish ? 'CASES DE PÊCHE' : 'CASES D’EXTRACTION', 'neutral');
 
         ctx.beginPath();
         ctx.roundRect(500, 172, 446, 186, 20);
-        ctx.fillStyle = 'rgba(22, 20, 14, 0.96)';
+        ctx.fillStyle = 'rgba(18, 17, 13, 0.96)';
         ctx.fill();
-        ctx.strokeStyle = 'rgba(250, 204, 21, 0.55)';
+        ctx.strokeStyle = 'rgba(250, 204, 21, 0.38)';
         ctx.stroke();
         ctx.fillStyle = '#fde047';
-        ctx.font = '700 17px Sans, Arial, sans-serif';
+        ctx.font = '700 16px Sans, Arial, sans-serif';
         ctx.fillText(isFish ? 'RÉCOMPENSE RÉCOLTÉE' : 'MINERAI EXTRAIT', 528, 212);
-        ctx.fillStyle = applyGoldGradient(ctx, 528, 262, 920, 308, '#ffffff', '#fde047', '#f59e0b');
-        ctx.font = '700 32px Sans, Arial, sans-serif';
-        ctx.fillText(`GAIN : +${gain.toLocaleString('fr-FR')} $`, 528, 286);
+        ctx.fillStyle = applyGoldGradient(ctx, 528, 262, 920, 308, '#fffbeb', '#fde68a', '#eab308');
+        ctx.font = '700 30px Sans, Arial, sans-serif';
+        ctx.fillText(fitText(ctx, `GAIN : +${gain.toLocaleString('fr-FR')} $`, 390), 528, 286);
         ctx.fillStyle = '#fde68a';
         ctx.font = '600 16px Sans, Arial, sans-serif';
-        ctx.fillText(`CASH ACTUEL : ${(userObj.cash || 0).toLocaleString('fr-FR')} $`, 528, 326);
+        ctx.fillText(fitText(ctx, `CASH ACTUEL : ${(userObj.cash || 0).toLocaleString('fr-FR')} $`, 390), 528, 326);
     }, isFish ? 'kyuro-fish.png' : 'kyuro-mine.png');
 }
 
-async function renderGoldActionPng(userObj, badge, headline, subline) {
+async function renderGoldActionPng(userObj, badge, headline, subline, outcome = 'neutral') {
     return createCleanGoldCard(980, 400, `KYURO • ${badge}`, userObj.username, userObj.avatarUrl, async (ctx, av) => {
         drawRoundedAvatar(ctx, av, 74, 128, 34);
-        ctx.fillStyle = applyGoldGradient(ctx, 126, 108, 920, 140, '#fffbeb', '#fde68a', '#eab308');
-        ctx.font = '700 29px Sans, Arial, sans-serif';
-        ctx.fillText(headline, 126, 132);
+        ctx.fillStyle = applyOutcomeGradient(ctx, outcome, 126, 108, 920, 140);
+        ctx.font = '700 28px Sans, Arial, sans-serif';
+        ctx.fillText(fitText(ctx, headline, 800), 126, 132);
 
-        drawCellGridScheme(ctx, 36, 178, 348, 168, 2, 2, 0, [badge, 'ACTIF', 'KYURO', 'OK'], `MODULE ${badge}`);
+        drawCellGridScheme(ctx, 36, 178, 348, 168, 2, 2, 0, [badge, outcome === 'win' ? 'WIN' : (outcome === 'loss' ? 'LOSS' : 'ACTIF'), 'KYURO', 'OK'], `MODULE ${badge}`, outcome);
 
         ctx.beginPath();
         ctx.roundRect(402, 178, 544, 168, 20);
-        ctx.fillStyle = 'rgba(22, 20, 14, 0.96)';
+        ctx.fillStyle = outcome === 'win' ? 'rgba(13, 28, 19, 0.96)' : (outcome === 'loss' ? 'rgba(28, 13, 16, 0.96)' : 'rgba(18, 17, 13, 0.96)');
         ctx.fill();
-        ctx.strokeStyle = 'rgba(250, 204, 21, 0.55)';
+        ctx.lineWidth = 1.8;
+        ctx.strokeStyle = outcome === 'win' ? 'rgba(74, 222, 128, 0.52)' : (outcome === 'loss' ? 'rgba(248, 113, 113, 0.52)' : 'rgba(250, 204, 21, 0.38)');
         ctx.stroke();
-        ctx.fillStyle = applyGoldGradient(ctx, 430, 248, 920, 294, '#fffbeb', '#fde047', '#f59e0b');
-        ctx.font = '700 27px Sans, Arial, sans-serif';
-        ctx.fillText(subline, 430, 272);
+        ctx.fillStyle = applyOutcomeGradient(ctx, outcome, 430, 248, 920, 294);
+        ctx.font = '700 25px Sans, Arial, sans-serif';
+        ctx.fillText(fitText(ctx, subline, 490), 430, 272);
     }, 'kyuro-action.png');
 }
 
 async function renderLeaderboardGoldPng(entries) {
     return createCleanGoldCard(980, 460, 'KYURO TOP', 'CLASSEMENT FORTUNES ($)', null, async (ctx) => {
-        ctx.fillStyle = applyGoldGradient(ctx, 36, 94, 680, 126, '#fffbeb', '#fde68a', '#eab308');
+        ctx.fillStyle = applyGoldGradient(ctx, 36, 94, 680, 126, '#fef9c3', '#fde68a', '#eab308');
         ctx.font = '700 28px Sans, Arial, sans-serif';
         ctx.fillText('TOP JOUEURS KYURO', 36, 116);
         const top = entries.slice(0, 5);
@@ -1005,21 +1049,21 @@ async function renderLeaderboardGoldPng(entries) {
             const y = 148 + idx * 54;
             ctx.beginPath();
             ctx.roundRect(36, y, 908, 44, 14);
-            ctx.fillStyle = 'rgba(22, 20, 14, 0.95)';
+            ctx.fillStyle = 'rgba(18, 17, 13, 0.95)';
             ctx.fill();
-            ctx.strokeStyle = 'rgba(250, 204, 21, 0.35)';
+            ctx.strokeStyle = 'rgba(250, 204, 21, 0.28)';
             ctx.stroke();
-            ctx.fillStyle = '#fffbeb';
-            ctx.font = '700 20px Sans, Arial, sans-serif';
-            ctx.fillText(`#${idx + 1}  ${e.name}`, 54, y + 29);
+            ctx.fillStyle = '#fef9c3';
+            ctx.font = '700 19px Sans, Arial, sans-serif';
+            ctx.fillText(fitText(ctx, `#${idx + 1}  ${e.name}`, 380), 54, y + 29);
             const ratio = Math.max(0.06, Math.min(1, e.total / maxVal));
-            ctx.fillStyle = '#facc15';
+            ctx.fillStyle = '#eab308';
             ctx.beginPath();
             ctx.roundRect(440, y + 16, Math.round(250 * ratio), 12, 6);
             ctx.fill();
-            ctx.fillStyle = applyGoldGradient(ctx, 730, y + 10, 926, y + 36, '#ffffff', '#fde047', '#f59e0b');
+            ctx.fillStyle = applyGoldGradient(ctx, 730, y + 10, 926, y + 36, '#fffbeb', '#fde68a', '#eab308');
             ctx.textAlign = 'right';
-            ctx.fillText(`${Math.floor(e.total).toLocaleString('fr-FR')} $`, 926, y + 29);
+            ctx.fillText(fitText(ctx, `${Math.floor(e.total).toLocaleString('fr-FR')} $`, 210), 926, y + 29);
             ctx.textAlign = 'left';
         });
     }, 'kyuro-leaderboard.png');
@@ -1048,14 +1092,14 @@ async function handleWork(message) {
     const u = getUser(message.author.id, message.author), now = Date.now(), cd = 45 * 60 * 1000;
     if (now - u.cooldowns.work < cd) return replyContainer(message, { title: '💼 Travail', body: `Patiente **${formatCooldown(cd - (now - u.cooldowns.work))}**.` });
     u.cooldowns.work = now; const gain = randInt(45, 190); u.cash += gain; saveData();
-    return replyImageOnly(message, await renderGoldActionPng(u, 'WORK', `SALAIRE : +${gain.toLocaleString('fr-FR')} $`, `CASH : ${u.cash.toLocaleString('fr-FR')} $`));
+    return replyImageOnly(message, await renderGoldActionPng(u, 'WORK', `SALAIRE : +${gain.toLocaleString('fr-FR')} $`, `CASH : ${u.cash.toLocaleString('fr-FR')} $`, 'win'));
 }
 
 async function handleDaily(message) {
     const u = getUser(message.author.id, message.author), now = Date.now(), cd = 24 * 60 * 60 * 1000;
     if (now - u.cooldowns.daily < cd) return replyContainer(message, { title: '🎁 Daily', body: `Prochain daily dans **${formatCooldown(cd - (now - u.cooldowns.daily))}**.` });
     u.cooldowns.daily = now; const gain = randInt(150, 480); u.cash += gain; saveData();
-    return replyImageOnly(message, await renderGoldActionPng(u, 'DAILY', `BONUS : +${gain.toLocaleString('fr-FR')} $`, `CASH : ${u.cash.toLocaleString('fr-FR')} $`));
+    return replyImageOnly(message, await renderGoldActionPng(u, 'DAILY', `BONUS : +${gain.toLocaleString('fr-FR')} $`, `CASH : ${u.cash.toLocaleString('fr-FR')} $`, 'win'));
 }
 
 async function handleCrime(message) {
@@ -1064,7 +1108,7 @@ async function handleCrime(message) {
     u.cooldowns.crime = now; const ok = Math.random() < 0.38;
     const amt = ok ? randInt(90, 340) : Math.min(u.cash, randInt(80, 260));
     if (ok) u.cash += amt; else u.cash -= amt; saveData();
-    return replyImageOnly(message, await renderGoldActionPng(u, 'CRIME', ok ? `COUP RÉUSSI +${amt.toLocaleString('fr-FR')} $` : `AMENDE -${amt.toLocaleString('fr-FR')} $`, `CASH : ${u.cash.toLocaleString('fr-FR')} $`));
+    return replyImageOnly(message, await renderGoldActionPng(u, 'CRIME', ok ? `COUP RÉUSSI +${amt.toLocaleString('fr-FR')} $` : `AMENDE -${amt.toLocaleString('fr-FR')} $`, `CASH : ${u.cash.toLocaleString('fr-FR')} $`, ok ? 'win' : 'loss'));
 }
 
 async function handleMine(message) {
@@ -1145,7 +1189,7 @@ async function handlePayOrGift(message, args, badge) {
     const s = getUser(message.author.id, message.author), t = message.mentions.users.first(), amt = parseAmount(args[1], s.cash);
     if (!t || t.bot || t.id === message.author.id || !amt || s.cash < amt) return replyContainer(message, { title: `💸 ${badge}`, body: `Utilisation : \`*${badge.toLowerCase()} <@membre> <montant|all>\`` });
     const r = getUser(t.id, t); s.cash -= amt; r.cash += amt; saveData();
-    return replyImageOnly(message, await renderGoldActionPng(s, badge, `TRANSFERT : -${amt.toLocaleString('fr-FR')} $`, `POUR : ${r.username}`));
+    return replyImageOnly(message, await renderGoldActionPng(s, badge, `TRANSFERT : -${amt.toLocaleString('fr-FR')} $`, `POUR : ${r.username}`, 'win'));
 }
 
 async function handleRob(message) {
@@ -1156,7 +1200,7 @@ async function handleRob(message) {
     if ((tu.cash || 0) < 25) return replyContainer(message, { title: '🥷 Rob', body: `**${tu.username}** n'a pas assez de cash.` });
     const ok = Math.random() < 0.42, amt = Math.min(tu.cash, Math.max(20, Math.floor(tu.cash * randInt(10, 28) / 100)));
     if (ok) { tu.cash -= amt; u.cash += amt; } else { const fine = Math.min(u.cash, amt); u.cash -= fine; } saveData();
-    return replyImageOnly(message, await renderGoldActionPng(u, 'ROB', ok ? `VOLÉ : +${amt.toLocaleString('fr-FR')} $` : 'RATÉ / AMENDE', `CIBLE : ${tu.username}`));
+    return replyImageOnly(message, await renderGoldActionPng(u, 'ROB', ok ? `VOLÉ : +${amt.toLocaleString('fr-FR')} $` : 'RATÉ / AMENDE', `CIBLE : ${tu.username}`, ok ? 'win' : 'loss'));
 }
 
 async function handleHack(message) {
@@ -1164,7 +1208,7 @@ async function handleHack(message) {
     if (now - u.cooldowns.hack < cd) return replyContainer(message, { title: '💻 Hack', body: `Patiente **${formatCooldown(cd - (now - u.cooldowns.hack))}**.` });
     u.cooldowns.hack = now; const ok = Math.random() < 0.45, gain = ok ? randInt(110, 420) : 0;
     if (ok) { u.cash += gain; u.stats.hacksSuccess += 1; } saveData();
-    return replyImageOnly(message, await renderGoldActionPng(u, 'HACK', ok ? `FAILLE : +${gain.toLocaleString('fr-FR')} $` : 'ACCÈS BLOQUÉ', `CASH : ${u.cash.toLocaleString('fr-FR')} $`));
+    return replyImageOnly(message, await renderGoldActionPng(u, 'HACK', ok ? `FAILLE : +${gain.toLocaleString('fr-FR')} $` : 'ACCÈS BLOQUÉ', `CASH : ${u.cash.toLocaleString('fr-FR')} $`, ok ? 'win' : 'loss'));
 }
 
 async function handleHeist(message) {
@@ -1172,7 +1216,7 @@ async function handleHeist(message) {
     if (now - u.cooldowns.heist < cd) return replyContainer(message, { title: '🏦 Heist', body: `Patiente **${formatCooldown(cd - (now - u.cooldowns.heist))}**.` });
     u.cooldowns.heist = now; const ok = Math.random() < 0.36, amt = ok ? randInt(220, 780) : Math.min(u.cash, randInt(100, 350));
     if (ok) u.cash += amt; else u.cash -= amt; saveData();
-    return replyImageOnly(message, await renderGoldActionPng(u, 'HEIST', ok ? `BRAQUAGE : +${amt.toLocaleString('fr-FR')} $` : `ALARME : -${amt.toLocaleString('fr-FR')} $`, `CASH : ${u.cash.toLocaleString('fr-FR')} $`));
+    return replyImageOnly(message, await renderGoldActionPng(u, 'HEIST', ok ? `BRAQUAGE : +${amt.toLocaleString('fr-FR')} $` : `ALARME : -${amt.toLocaleString('fr-FR')} $`, `CASH : ${u.cash.toLocaleString('fr-FR')} $`, ok ? 'win' : 'loss'));
 }
 function formatAuctionRemaining(auc) {
     if (auc.ended) return 'Terminée';
@@ -1333,18 +1377,18 @@ async function handleScratch(message, args) {
     const u = getUser(message.author.id, message.author), bet = parseAmount(args[0], u.cash);
     if (!bet || u.cash < bet) return replyContainer(message, { title: '🎟️ Scratch', body: 'Mise invalide ou cash insuffisant (`*scratch <mise|all>`).' });
     u.cash -= bet; u.stats.wagered += bet;
-    const mults = [0, 0, 0, 0.35, 0.75, 1.2, 2.0, 3.2], m = mults[randInt(0, mults.length - 1)], gain = Math.floor(bet * m);
-    if (gain > 0) { u.cash += gain; u.stats.wins += 1; } else { u.stats.losses += 1; } saveData();
-    return replyImageOnly(message, await renderGoldActionPng(u, 'SCRATCH', `MULTIPLICATEUR X${m}`, gain > 0 ? `GAIN : +${gain.toLocaleString('fr-FR')} $` : `PERDU : -${bet.toLocaleString('fr-FR')} $`));
+    const mults = [0, 0, 0, 0.35, 0.75, 1.2, 2.0, 3.2], m = mults[randInt(0, mults.length - 1)], gain = Math.floor(bet * m), won = gain > 0;
+    if (won) { u.cash += gain; u.stats.wins += 1; } else { u.stats.losses += 1; } saveData();
+    return replyImageOnly(message, await renderGoldActionPng(u, 'SCRATCH', `MULTIPLICATEUR X${m}`, won ? `GAIN : +${gain.toLocaleString('fr-FR')} $` : `PERDU : -${bet.toLocaleString('fr-FR')} $`, won ? 'win' : 'loss'));
 }
 
 async function handleSpin(message, args) {
     const u = getUser(message.author.id, message.author), bet = parseAmount(args[0], u.cash);
     if (!bet || u.cash < bet) return replyContainer(message, { title: '🎡 Spin', body: 'Mise invalide ou cash insuffisant (`*spin <mise|all>`).' });
     u.cash -= bet; u.stats.wagered += bet;
-    const wheel = [0, 0, 0.4, 0.8, 1.25, 1.85, 3.0], m = wheel[randInt(0, wheel.length - 1)], gain = Math.floor(bet * m);
-    if (gain > 0) { u.cash += gain; u.stats.wins += 1; } else { u.stats.losses += 1; } saveData();
-    return replyImageOnly(message, await renderGoldActionPng(u, 'SPIN', `ROUE : X${m}`, gain > 0 ? `REÇU : +${gain.toLocaleString('fr-FR')} $` : `MISE PERDUE : -${bet.toLocaleString('fr-FR')} $`));
+    const wheel = [0, 0, 0.4, 0.8, 1.25, 1.85, 3.0], m = wheel[randInt(0, wheel.length - 1)], gain = Math.floor(bet * m), won = gain > 0;
+    if (won) { u.cash += gain; u.stats.wins += 1; } else { u.stats.losses += 1; } saveData();
+    return replyImageOnly(message, await renderGoldActionPng(u, 'SPIN', `ROUE : X${m}`, won ? `REÇU : +${gain.toLocaleString('fr-FR')} $` : `MISE PERDUE : -${bet.toLocaleString('fr-FR')} $`, won ? 'win' : 'loss'));
 }
 
 async function handleDuel(message, args) {
@@ -1362,8 +1406,8 @@ async function handleSlots(message, args) {
     u.cash -= bet; u.stats.wagered += bet;
     const syms = ['💎', '💠', '🪙', '⚡', '🔥'], r = [0,1,2].map(() => syms[randInt(0, syms.length - 1)]);
     const mult = (r[0] === r[1] && r[1] === r[2]) ? (r[0] === '💎' ? 7 : 3.5) : ((r[0] === r[1] || r[1] === r[2] || r[0] === r[2]) ? 1.15 : 0);
-    const win = Math.floor(bet * mult); if (win > 0) { u.cash += win; u.stats.wins += 1; } else { u.stats.losses += 1; } saveData();
-    return replyImageOnly(message, await renderSlotsGoldPng(u, r, bet, win > 0 ? `GAIN : +${win.toLocaleString('fr-FR')} $` : `PERTE : -${bet.toLocaleString('fr-FR')} $`));
+    const win = Math.floor(bet * mult), won = win > 0; if (won) { u.cash += win; u.stats.wins += 1; } else { u.stats.losses += 1; } saveData();
+    return replyImageOnly(message, await renderSlotsGoldPng(u, r, bet, won ? `GAIN : +${win.toLocaleString('fr-FR')} $` : `PERTE : -${bet.toLocaleString('fr-FR')} $`, won));
 }
 
 async function handleCoinflip(message, args) {
@@ -1372,7 +1416,7 @@ async function handleCoinflip(message, args) {
     u.cash -= bet; u.stats.wagered += bet;
     const out = Math.random() < 0.5 ? 'pile' : 'face', won = out === side, payout = Math.floor(bet * 1.8);
     if (won) { u.cash += payout; u.stats.wins += 1; } else { u.stats.losses += 1; } saveData();
-    return replyImageOnly(message, await renderCoinflipGoldPng(u, side, out, bet, won ? `GAGNÉ : +${payout.toLocaleString('fr-FR')} $` : `PERDU : -${bet.toLocaleString('fr-FR')} $`));
+    return replyImageOnly(message, await renderCoinflipGoldPng(u, side, out, bet, won ? `GAGNÉ : +${payout.toLocaleString('fr-FR')} $` : `PERDU : -${bet.toLocaleString('fr-FR')} $`, won));
 }
 
 async function handleDice(message, args) {
@@ -1381,7 +1425,7 @@ async function handleDice(message, args) {
     u.cash -= bet; u.stats.wagered += bet;
     const roll = randInt(1, 6), won = roll === guess, payout = Math.floor(bet * 3.6);
     if (won) { u.cash += payout; u.stats.wins += 1; } else { u.stats.losses += 1; } saveData();
-    return replyImageOnly(message, await renderDiceGoldPng(u, roll, guess, bet, won ? `JACKPOT : +${payout.toLocaleString('fr-FR')} $` : `PERDU : -${bet.toLocaleString('fr-FR')} $`));
+    return replyImageOnly(message, await renderDiceGoldPng(u, roll, guess, bet, won ? `JACKPOT : +${payout.toLocaleString('fr-FR')} $` : `PERDU : -${bet.toLocaleString('fr-FR')} $`, won));
 }
 
 async function handleCrash(message, args) {
@@ -1391,7 +1435,7 @@ async function handleCrash(message, args) {
     const crashAt = Number((1 + Math.random() * 2.2).toFixed(2)), targetMult = Number((1.1 + Math.random() * 1.5).toFixed(2));
     const won = crashAt >= targetMult, pay = won ? Math.floor(bet * targetMult) : 0;
     if (won) { u.cash += pay; u.stats.wins += 1; } else { u.stats.losses += 1; } saveData();
-    return replyImageOnly(message, await renderCrashGoldPng(u, crashAt, targetMult, bet, won ? `ENCAISSÉ : +${pay.toLocaleString('fr-FR')} $` : `CRASH : -${bet.toLocaleString('fr-FR')} $`));
+    return replyImageOnly(message, await renderCrashGoldPng(u, crashAt, targetMult, bet, won ? `ENCAISSÉ : +${pay.toLocaleString('fr-FR')} $` : `CRASH : -${bet.toLocaleString('fr-FR')} $`, won));
 }
 
 function drawCard() {
@@ -1412,7 +1456,7 @@ async function handleBlackjack(message, args) {
     u.cash -= bet; u.stats.wagered += bet; saveData();
     const pCards = [drawCard(), drawCard()], dCards = [drawCard(), drawCard()];
     const row = new ActionRowBuilder().addComponents(new ButtonBuilder().setCustomId('bj_hit').setLabel('Tirer').setStyle(ButtonStyle.Primary), new ButtonBuilder().setCustomId('bj_stand').setLabel('Rester').setStyle(ButtonStyle.Secondary));
-    const sent = await replyImageOnly(message, await renderBlackjackGoldPng(u, bet, pCards, handValue(pCards), [dCards[0], '??'], '?', 'EN COURS'), [row]);
+    const sent = await replyImageOnly(message, await renderBlackjackGoldPng(u, bet, pCards, handValue(pCards), [dCards[0], '??'], '?', 'EN COURS', 'neutral'), [row]);
     activeBlackjacks.set(sent.id, { userId: message.author.id, bet, pCards, dCards });
 }
 
@@ -1424,9 +1468,9 @@ async function handleRoulette(message, args) {
     const num = randInt(0, 36), reds = new Set([1,3,5,7,9,12,14,16,18,19,21,23,25,27,30,32,34,36]);
     const color = num === 0 ? 'vert' : (reds.has(num) ? 'rouge' : 'noir'), parity = num === 0 ? 'zero' : (num % 2 === 0 ? 'pair' : 'impair');
     const norm = ['rouge','red'].includes(ch) ? 'rouge' : ['noir','black'].includes(ch) ? 'noir' : ['vert','green'].includes(ch) ? 'vert' : ['pair','even'].includes(ch) ? 'pair' : 'impair';
-    const win = Math.floor(bet * ((norm === 'vert' && color === 'vert') ? 12 : ((norm === color || norm === parity) ? 1.75 : 0)));
-    if (win > 0) { u.cash += win; u.stats.wins += 1; } else { u.stats.losses += 1; } saveData();
-    return replyImageOnly(message, await renderRouletteGoldPng(u, num, color, norm, bet, win > 0 ? `GAGNÉ : +${win.toLocaleString('fr-FR')} $` : `PERDU : -${bet.toLocaleString('fr-FR')} $`));
+    const win = Math.floor(bet * ((norm === 'vert' && color === 'vert') ? 12 : ((norm === color || norm === parity) ? 1.75 : 0))), won = win > 0;
+    if (won) { u.cash += win; u.stats.wins += 1; } else { u.stats.losses += 1; } saveData();
+    return replyImageOnly(message, await renderRouletteGoldPng(u, num, color, norm, bet, won ? `GAGNÉ : +${win.toLocaleString('fr-FR')} $` : `PERDU : -${bet.toLocaleString('fr-FR')} $`, won));
 }
 client.on('interactionCreate', async interaction => {
     if (interaction.isModalSubmit() && interaction.customId.startsWith('auction_modal_')) {
@@ -1490,6 +1534,7 @@ client.on('interactionCreate', async interaction => {
         const tab = interaction.customId.replace('help_', '');
         return interaction.update({ files: [await renderHelpGoldPng(tab)], components: [helpButtons(tab)] }).catch(() => {});
     }
+
     const duel = activeDuels.get(interaction.message.id);
     if (duel) {
         if (interaction.user.id !== duel.p2Id) return;
@@ -1505,13 +1550,12 @@ client.on('interactionCreate', async interaction => {
 
     const game = activeBlackjacks.get(interaction.message.id);
     if (!game || interaction.user.id !== game.userId) return;
-    const u = getUser(game.userId, interaction.user); let finished = false, status = 'EN COURS';
-    if (interaction.customId === 'bj_hit') { game.pCards.push(drawCard()); const pv = handValue(game.pCards); if (pv > 21) { finished = true; u.stats.losses += 1; status = `BUST (${pv}) -${game.bet} $`; } }
-    else if (interaction.customId === 'bj_stand') { finished = true; while (handValue(game.dCards) < 17) game.dCards.push(drawCard()); const pv = handValue(game.pCards), dv = handValue(game.dCards); if (dv > 21 || pv > dv) { const pay = Math.floor(game.bet * 1.8); u.cash += pay; u.stats.wins += 1; status = `WIN ${pv} VS ${dv} +${pay} $`; } else if (pv === dv) { u.cash += game.bet; status = `ÉGALITÉ ${pv} VS ${dv}`; } else { u.stats.losses += 1; status = `PERDU ${pv} VS ${dv} -${game.bet} $`; } }
+    const u = getUser(game.userId, interaction.user); let finished = false, status = 'EN COURS', bjOutcome = 'neutral';
+    if (interaction.customId === 'bj_hit') { game.pCards.push(drawCard()); const pv = handValue(game.pCards); if (pv > 21) { finished = true; bjOutcome = 'loss'; u.stats.losses += 1; status = `BUST (${pv}) -${game.bet} $`; } }
+    else if (interaction.customId === 'bj_stand') { finished = true; while (handValue(game.dCards) < 17) game.dCards.push(drawCard()); const pv = handValue(game.pCards), dv = handValue(game.dCards); if (dv > 21 || pv > dv) { bjOutcome = 'win'; const pay = Math.floor(game.bet * 1.8); u.cash += pay; u.stats.wins += 1; status = `WIN ${pv} VS ${dv} +${pay} $`; } else if (pv === dv) { bjOutcome = 'neutral'; u.cash += game.bet; status = `ÉGALITÉ ${pv} VS ${dv}`; } else { bjOutcome = 'loss'; u.stats.losses += 1; status = `PERDU ${pv} VS ${dv} -${game.bet} $`; } }
     saveData(); if (finished) activeBlackjacks.delete(interaction.message.id);
-    await interaction.update({ files: [await renderBlackjackGoldPng(u, game.bet, game.pCards, handValue(game.pCards), finished ? game.dCards : [game.dCards[0], '??'], finished ? handValue(game.dCards) : '?', status)], components: finished ? [] : interaction.message.components }).catch(() => {});
+    await interaction.update({ files: [await renderBlackjackGoldPng(u, game.bet, game.pCards, handValue(game.pCards), finished ? game.dCards : [game.dCards[0], '??'], finished ? handValue(game.dCards) : '?', status, bjOutcome)], components: finished ? [] : interaction.message.components }).catch(() => {});
 });
-
 client.on('messageCreate', async message => {
     if (!message.author || message.author.bot || !message.guild || !message.content.startsWith(PREFIX)) return;
     const args = message.content.slice(PREFIX.length).trim().split(/ +/);
@@ -1569,6 +1613,7 @@ client.on('messageCreate', async message => {
     if (cmd === 'crash') return handleCrash(message, args);
     if (cmd === 'leaderboard' || cmd === 'lb' || cmd === 'top') { const entries = Object.entries(db.users).map(([id, usr]) => ({ name: usr.username || `Joueur_${id.slice(-4)}`, total: (usr.cash || 0) + (usr.bank || 0) })).sort((a, b) => b.total - a.total); return replyImageOnly(message, await renderLeaderboardGoldPng(entries)); }
 });
+
 setInterval(async () => {
     try {
         for (const [guildId, vocId] of Object.entries(db.casinoVoiceChannels || {})) {
@@ -1577,44 +1622,33 @@ setInterval(async () => {
             if (!guild) continue;
             const vocCh = guild.channels.cache.get(vocId) || await guild.channels.fetch(vocId).catch(() => null);
             if (!vocCh || !vocCh.members) continue;
-
             let credited = 0;
             for (const [, member] of vocCh.members) {
-                if (!member || member.user.bot) continue;
-                if (member.voice.selfDeaf || member.voice.serverDeaf) continue;
+                if (!member || member.user.bot || member.voice.selfDeaf || member.voice.serverDeaf) continue;
                 const u = getUser(member.id, member.user);
                 u.cash += VOC_REWARD_PER_MIN;
                 credited += 1;
             }
             if (credited > 0) saveData();
         }
-    } catch (e) {
-        console.error('Erreur tick vocal:', e.message);
-    }
+    } catch (e) { console.error('Erreur tick vocal:', e.message); }
 }, 60000);
 
 setInterval(() => {
     for (const sym of Object.keys(db.cryptos)) {
         const c = db.cryptos[sym];
-        const delta = 1 + ((Math.random() - 0.5) * 0.045);
+        const delta = 1 + ((Math.random() - 0.49) * 0.018);
         c.price = Math.max(10, Math.round(c.price * delta));
-        c.history = [...(c.history || []).slice(-19), c.price];
+        c.history = [...(c.history || []).slice(-23), c.price];
     }
     saveData();
-}, 30000);
+}, 8000);
 
 client.on('error', err => console.error('Erreur client Discord:', err.message));
 client.on('shardError', err => console.error('Erreur shard Discord:', err.message));
-client.on('shardDisconnect', (event, id) => {
-    console.warn(`Shard ${id} déconnecté. Reconnexion...`);
-    if (process.env.DISCORD_TOKEN) client.login(process.env.DISCORD_TOKEN).catch(e => console.error('Reconnexion:', e.message));
-});
-setInterval(() => {
-    if (!client.isReady() && process.env.DISCORD_TOKEN) {
-        client.login(process.env.DISCORD_TOKEN).catch(e => console.error('Relance:', e.message));
-    }
-}, 240000);
+client.on('shardDisconnect', (event, id) => { console.warn(`Shard ${id} déconnecté. Reconnexion...`); if (process.env.DISCORD_TOKEN) client.login(process.env.DISCORD_TOKEN).catch(e => console.error('Reconnexion:', e.message)); });
+setInterval(() => { if (!client.isReady() && process.env.DISCORD_TOKEN) client.login(process.env.DISCORD_TOKEN).catch(e => console.error('Relance:', e.message)); }, 240000);
 process.on('unhandledRejection', reason => console.error('Unhandled Rejection:', reason));
 process.on('uncaughtException', err => console.error('Uncaught Exception:', err));
-client.once('clientReady', () => console.log(`Kyuro Casino v10.0 prêt : ${client.user.tag}`));
+client.once('clientReady', () => console.log(`Kyuro Casino v11.0 prêt : ${client.user.tag}`));
 client.login(process.env.DISCORD_TOKEN);
