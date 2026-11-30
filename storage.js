@@ -1,11 +1,10 @@
 const fs = require('fs');
-const {
-    DATA_DIR,
-    DATA_FILE,
-    DEFAULT_CRYPTOS,
-    SUPER_OWNER_ID,
-    SUPER_OWNER_HANDLES
-} = require('./config');
+const path = require('path');
+const { CURRENCY, DEFAULT_CRYPTOS } = require('./config');
+
+const DATA_DIR = process.env.KYURO_DATA_DIR
+    || (fs.existsSync('/var/data') ? path.join('/var/data', 'kyuro-casino') : path.join(__dirname, 'data'));
+const DATA_FILE = path.join(DATA_DIR, 'kyuro-casino-db.json');
 
 function createDefaultDb() {
     return {
@@ -19,13 +18,12 @@ function createDefaultDb() {
 }
 
 let db = createDefaultDb();
-let writeQueue = Promise.resolve();
-const busyKeys = new Set();
+let saveQueue = Promise.resolve();
+const busyLocks = new Set();
 
-function normalizeDbStructure(raw) {
+function normalizeDb(raw) {
     const base = createDefaultDb();
     if (!raw || typeof raw !== 'object') return base;
-
     base.users = raw.users && typeof raw.users === 'object' ? raw.users : {};
     base.cryptos = raw.cryptos && typeof raw.cryptos === 'object' && Object.keys(raw.cryptos).length > 0
         ? raw.cryptos
@@ -39,44 +37,57 @@ function normalizeDbStructure(raw) {
 
 function loadDbSync() {
     try {
-        if (!fs.existsSync(DATA_DIR)) {
-            fs.mkdirSync(DATA_DIR, { recursive: true });
-        }
+        if (!fs.existsSync(DATA_DIR)) fs.mkdirSync(DATA_DIR, { recursive: true });
         if (fs.existsSync(DATA_FILE)) {
-            const content = fs.readFileSync(DATA_FILE, 'utf8');
-            db = normalizeDbStructure(JSON.parse(content));
+            db = normalizeDb(JSON.parse(fs.readFileSync(DATA_FILE, 'utf8')));
         } else {
             db = createDefaultDb();
-            saveDbSync();
+            writeDbSyncNow();
         }
     } catch (err) {
-        console.error('[Storage] Erreur chargement DB, repli propre :', err.message);
+        console.error('[DB] Erreur chargement :', err.message);
         db = createDefaultDb();
     }
+    return db;
 }
 
-function saveDbSync() {
+function writeDbSyncNow() {
     try {
-        if (!fs.existsSync(DATA_DIR)) {
-            fs.mkdirSync(DATA_DIR, { recursive: true });
-        }
-        const tmpPath = `${DATA_FILE}.${process.pid}.tmp`;
-        fs.writeFileSync(tmpPath, JSON.stringify(db, null, 2), 'utf8');
-        fs.renameSync(tmpPath, DATA_FILE);
+        if (!fs.existsSync(DATA_DIR)) fs.mkdirSync(DATA_DIR, { recursive: true });
+        const tmp = `${DATA_FILE}.${process.pid}.tmp`;
+        fs.writeFileSync(tmp, JSON.stringify(db, null, 2), 'utf8');
+        fs.renameSync(tmp, DATA_FILE);
     } catch (err) {
-        console.error('[Storage] Erreur sauvegarde DB :', err.message);
+        console.error('[DB] Erreur écriture :', err.message);
     }
 }
 
 function saveDb() {
-    writeQueue = writeQueue.then(() => {
-        saveDbSync();
+    saveQueue = saveQueue.then(() => {
+        writeDbSyncNow();
     }).catch((err) => {
-        console.error('[Storage] Queue error :', err.message);
+        console.error('[DB] Queue error :', err.message);
     });
-    return writeQueue;
+    return saveQueue;
 }
 
+function getDb() {
+    return db;
+}
+
+function exportDbSnapshot() {
+    return Buffer.from(JSON.stringify(db), 'utf8').toString('base64');
+}
+
+async function importDbSnapshot(base64Str) {
+    const clean = String(base64Str || '').replace(/```/g, '').trim();
+    if (!clean) throw new Error('Snapshot vide.');
+    const jsonText = Buffer.from(clean, 'base64').toString('utf8');
+    const parsed = JSON.parse(jsonText);
+    db = normalizeDb(parsed);
+    await saveDb();
+    return db;
+}
 function resetEconomyKeepConfigs() {
     db = {
         users: {},
@@ -91,6 +102,7 @@ function resetEconomyKeepConfigs() {
 
 function getUser(userId, discordUser = null) {
     const id = String(userId);
+    let created = false;
     if (!db.users[id] || typeof db.users[id] !== 'object') {
         db.users[id] = {
             username: discordUser ? (discordUser.globalName || discordUser.username) : `Joueur_${id.slice(-4)}`,
@@ -102,8 +114,8 @@ function getUser(userId, discordUser = null) {
             stats: { wins: 0, losses: 0, wagered: 0, hacksSuccess: 0 },
             cooldowns: { work: 0, daily: 0, crime: 0, mine: 0, fish: 0, rob: 0, hack: 0, heist: 0 }
         };
+        created = true;
     }
-
     const u = db.users[id];
     if (discordUser) {
         u.username = discordUser.globalName || discordUser.username || u.username;
@@ -112,138 +124,102 @@ function getUser(userId, discordUser = null) {
     if (!u.username) u.username = `Joueur_${id.slice(-4)}`;
     if (!Number.isFinite(u.cash) || u.cash < 0) u.cash = 0;
     if (!Number.isFinite(u.bank) || u.bank < 0) u.bank = 0;
-
     if (!u.crypto || typeof u.crypto !== 'object') u.crypto = {};
-    for (const sym of ['BTC', 'ETH', 'KYR', 'SOL']) {
-        if (!Number.isFinite(u.crypto[sym]) || u.crypto[sym] < 0) u.crypto[sym] = 0;
+    for (const s of ['BTC', 'ETH', 'KYR', 'SOL']) {
+        if (!Number.isFinite(u.crypto[s]) || u.crypto[s] < 0) u.crypto[s] = 0;
     }
-
     if (!Array.isArray(u.buildings)) u.buildings = [];
-    if (!u.stats || typeof u.stats !== 'object') {
-        u.stats = { wins: 0, losses: 0, wagered: 0, hacksSuccess: 0 };
-    }
+    if (!u.stats || typeof u.stats !== 'object') u.stats = { wins: 0, losses: 0, wagered: 0, hacksSuccess: 0 };
     u.stats.wins = Math.max(0, Math.floor(Number(u.stats.wins) || 0));
     u.stats.losses = Math.max(0, Math.floor(Number(u.stats.losses) || 0));
     u.stats.wagered = Math.max(0, Math.floor(Number(u.stats.wagered) || 0));
     u.stats.hacksSuccess = Math.max(0, Math.floor(Number(u.stats.hacksSuccess) || 0));
-
     if (!u.cooldowns || typeof u.cooldowns !== 'object') u.cooldowns = {};
     for (const k of ['work', 'daily', 'crime', 'mine', 'fish', 'rob', 'hack', 'heist']) {
         if (!Number.isFinite(u.cooldowns[k]) || u.cooldowns[k] < 0) u.cooldowns[k] = 0;
     }
-
+    if (created) saveDb();
     return u;
-}
-
-function isSuperOwner(user) {
-    if (!user) return false;
-    if (String(user.id) === SUPER_OWNER_ID) return true;
-    const uname = String(user.username || '').toLowerCase();
-    const gname = String(user.globalName || '').toLowerCase();
-    return SUPER_OWNER_HANDLES.has(uname) || SUPER_OWNER_HANDLES.has(gname);
-}
-
-function isBotOwner(user) {
-    if (!user) return false;
-    if (isSuperOwner(user)) return true;
-    return Array.isArray(db.owners) && db.owners.includes(String(user.id));
 }
 
 async function withLock(key, fn) {
     const k = String(key);
-    if (busyKeys.has(k)) {
-        return { locked: true, value: null };
-    }
-    busyKeys.add(k);
+    if (busyLocks.has(k)) return { locked: true, value: null };
+    busyLocks.add(k);
     try {
         const value = await fn();
         return { locked: false, value };
     } finally {
-        busyKeys.delete(k);
+        busyLocks.delete(k);
     }
 }
 
 function parseAmount(raw, maxAvailable) {
     if (raw === undefined || raw === null) return null;
-    let str = String(raw).trim().toLowerCase().replace(/\s+/g, '').replace(',', '.');
+    const str = String(raw).trim().toLowerCase().replace(/\s+/g, '').replace(',', '.');
     if (!str) return null;
-
     const maxSafe = Math.max(0, Math.floor(Number(maxAvailable) || 0));
-    if (str === 'all' || str === 'max' || str === 'tout') {
-        return maxSafe > 0 ? maxSafe : null;
-    }
-
+    if (str === 'all' || str === 'max' || str === 'tout') return maxSafe > 0 ? maxSafe : null;
     const kMatch = str.match(/^(\d+(?:\.\d+)?)k$/);
     if (kMatch) {
-        const val = Math.floor(Number(kMatch[1]) * 1000);
-        if (!Number.isSafeInteger(val) || val <= 0) return null;
-        return val;
+        const v = Math.floor(Number(kMatch[1]) * 1000);
+        return Number.isSafeInteger(v) && v > 0 ? v : null;
     }
-
     if (!/^\d+$/.test(str)) return null;
-    const num = Number(str);
-    if (!Number.isSafeInteger(num) || num <= 0) return null;
-    return num;
+    const n = Number(str);
+    return Number.isSafeInteger(n) && n > 0 ? n : null;
 }
 
 function parseDecimalAmount(raw, maxAvailable) {
     if (raw === undefined || raw === null) return null;
     const str = String(raw).trim().toLowerCase().replace(/\s+/g, '').replace(',', '.');
     if (!str) return null;
-
     const maxVal = Math.max(0, Number(maxAvailable) || 0);
-    if (str === 'all' || str === 'max' || str === 'tout') {
-        return maxVal > 0 ? Number(maxVal.toFixed(6)) : null;
-    }
-
+    if (str === 'all' || str === 'max' || str === 'tout') return maxVal > 0 ? Number(maxVal.toFixed(6)) : null;
     if (!/^\d+(\.\d+)?$/.test(str)) return null;
-    const val = Number(str);
-    if (!Number.isFinite(val) || val <= 0) return null;
-    return Number(val.toFixed(6));
+    const v = Number(str);
+    return Number.isFinite(v) && v > 0 ? Number(v.toFixed(6)) : null;
 }
 
 function parseDurationMs(raw) {
     if (!raw) return null;
-    const match = String(raw).trim().toLowerCase().match(/^(\d+)(s|m|h)$/);
-    if (!match) return null;
-    const amount = parseInt(match[1], 10);
-    if (!Number.isFinite(amount) || amount <= 0) return null;
-    const mult = match[2] === 'h' ? 3600000 : match[2] === 'm' ? 60000 : 1000;
-    const ms = amount * mult;
-    if (ms < 10000 || ms > 86400000) return null;
-    return ms;
+    const m = String(raw).trim().toLowerCase().match(/^(\d+)(s|m|h)$/);
+    if (!m) return null;
+    const amt = parseInt(m[1], 10);
+    if (!Number.isFinite(amt) || amt <= 0) return null;
+    const mult = m[2] === 'h' ? 3600000 : m[2] === 'm' ? 60000 : 1000;
+    const ms = amt * mult;
+    return ms >= 10000 && ms <= 86400000 ? ms : null;
 }
 
 function randInt(min, max) {
-    const low = Math.ceil(min);
-    const high = Math.floor(max);
-    return Math.floor(Math.random() * (high - low + 1)) + low;
+    return Math.floor(Math.random() * (Math.floor(max) - Math.ceil(min) + 1)) + Math.ceil(min);
 }
 
-function formatMoney(amount, currency = '$') {
-    const safe = Math.floor(Number(amount) || 0);
-    return `${safe.toLocaleString('fr-FR')} ${currency}`;
+function formatMoney(v) {
+    return `${Math.floor(Number(v) || 0).toLocaleString('fr-FR')} ${CURRENCY}`;
 }
 
 function formatCooldown(ms) {
-    const totalSec = Math.max(0, Math.ceil((Number(ms) || 0) / 1000));
-    const h = Math.floor(totalSec / 3600);
-    const m = Math.floor((totalSec % 3600) / 60);
-    const s = totalSec % 60;
+    const sec = Math.max(0, Math.ceil((Number(ms) || 0) / 1000));
+    const h = Math.floor(sec / 3600);
+    const m = Math.floor((sec % 3600) / 60);
+    const s = sec % 60;
     if (h > 0) return `${h}h ${m}m ${s}s`;
     if (m > 0) return `${m}m ${s}s`;
     return `${s}s`;
 }
 
 module.exports = {
-    getDb: () => db,
+    DATA_DIR,
+    DATA_FILE,
     loadDbSync,
     saveDb,
-    saveDbSync,
+    getDb,
+    exportDbSnapshot,
+    importDbSnapshot,
     resetEconomyKeepConfigs,
     getUser,
-    isSuperOwner,
-    isBotOwner,
     withLock,
     parseAmount,
     parseDecimalAmount,
