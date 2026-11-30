@@ -1093,7 +1093,7 @@ client.on('messageCreate', async (message) => {
             });
         }
 
-        if (cmd === 'panelrole') {
+             if (cmd === 'panelrole' || cmd === 'panerole') {
             if (!isBotOwner(message.author)) {
                 return replyV2(message, { title: '⛔ Accès refusé', body: 'Réservé aux Owners.' });
             }
@@ -1109,10 +1109,20 @@ client.on('messageCreate', async (message) => {
             const row = new ActionRowBuilder().addComponents(
                 new ButtonBuilder().setCustomId('kyuro_casino_role_btn').setLabel('🎰 Accès Casino').setStyle(ButtonStyle.Primary)
             );
+
+            const liveDescription = [
+                `Bienvenue dans l’univers **Kyuro Casino** — l’espace jeu, banque et business du serveur.`,
+                `En récupérant le rôle **${role.name}**, tu débloques l’accès complet à l’ambiance casino et à toutes les mécaniques :`,
+                `• **Jeux & tables en direct :** Blackjack interactif, Roulette (0–36), Slots, Coinflip, Dice, Crash, Spin, Scratch et Duels PvP.`,
+                `• **Économie & gains :** Cash et coffre Banque, travails/daily/crimes, mine & pêche, transferts entre joueurs et récompenses vocales (**+25 $ / min**).`,
+                `• **Business & enchères :** Achat d’immeubles et récolte de loyers (Monopoly), marché crypto (**BTC**, **ETH**, **KYR**, **SOL**) et enchères en direct.`,
+                `Clique sur **🎰 Accès Casino** ci-dessous pour activer ou retirer ton rôle à tout moment.`
+            ].join('\n');
+
             await message.channel.send({
                 flags: MessageFlags.IsComponentsV2,
                 components: [
-                    makeContainer('🎰 Accès Casino • Kyuro', `Clique sur le bouton pour obtenir ou retirer le rôle **${role.name}**.`),
+                    makeContainer('🎰 KYURO CASINO • ACCÈS & PRÉSENTATION', liveDescription, 'Kyuro Casino • Clique sur le bouton pour gérer ton rôle'),
                     row
                 ],
                 allowedMentions: { parse: [] }
